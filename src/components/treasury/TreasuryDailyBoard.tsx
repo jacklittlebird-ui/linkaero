@@ -117,21 +117,6 @@ export default function TreasuryDailyBoard() {
 
   return (
     <div dir="rtl" className="space-y-6">
-      <Heading>أنواع الأذون الثلاثة</Heading>
-      <div className="grid gap-3 md:grid-cols-3">
-        {[
-          { t: "إذن استلام", e: "Receipt Voucher", d: "وارد / دائن", c: "border-success/40 bg-success/10 text-success" },
-          { t: "إذن صرف", e: "Payment Voucher", d: "صادر / مدين", c: "border-destructive/40 bg-destructive/10 text-destructive" },
-          { t: "إذن معلق", e: "Pending Voucher", d: "سلفة مؤقتة — لم تُسوَّ", c: "border-warning/40 bg-warning/10 text-warning" },
-        ].map((x) => (
-          <div key={x.t} className={`rounded-lg border p-4 text-center ${x.c}`}>
-            <div className="font-bold">{x.t}</div>
-            <div className="text-xs opacity-80">{x.e}</div>
-            <div className="text-xs opacity-80">{x.d}</div>
-          </div>
-        ))}
-      </div>
-
       <div className="flex flex-wrap items-end gap-4">
         <div>
           <Label htmlFor="tb-from">من تاريخ (DD/MM/YYYY)</Label>
@@ -159,6 +144,25 @@ export default function TreasuryDailyBoard() {
       {error && <p role="alert" className="text-destructive">تعذر تحميل كشف حركة الخزينة؛ أعد المحاولة.</p>}
       <p className="text-xs text-muted-foreground">تصدير PDF يفتح نافذة الطباعة — اختر «حفظ بصيغة PDF».</p>
 
+      <Heading>أرصدة جميع العملات حتى {toDMY(to)}</Heading>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {currencies.map((c) => {
+          const r = computeRange(vouchers, c, from, to);
+          return (
+            <button key={c} type="button" onClick={() => setCur(c)} className={`rounded-xl border p-4 text-right transition ${c === currency ? "border-primary bg-primary/5 ring-2 ring-primary/30" : "bg-card hover:bg-muted/50"}`}>
+              <div className="flex items-center justify-between"><span className="text-lg font-bold">{c}</span><span className="text-xs text-muted-foreground">الرصيد الفعلي</span></div>
+              <div className="mt-1 text-2xl font-bold text-primary">{fmt(r.final)}</div>
+              <div className="mt-2 grid grid-cols-3 gap-1 text-xs">
+                <div><div className="text-muted-foreground">وارد</div><div className="font-bold text-success">{fmt(r.receipts)}</div></div>
+                <div><div className="text-muted-foreground">منصرف</div><div className="font-bold text-destructive">{fmt(r.payments)}</div></div>
+                <div><div className="text-muted-foreground">معلقات/سلف</div><div className="font-bold text-warning">{fmt(r.pending + r.advances)}</div></div>
+              </div>
+            </button>
+          );
+        })}
+        {currencies.length === 0 && <p className="text-sm text-muted-foreground">لا توجد أرصدة بعد</p>}
+      </div>
+
       <Heading>معادلة الرصيد لكل عملة ({currency})</Heading>
       <div className="flex flex-wrap items-center gap-2 text-center">
         {pill(`رصيد أول المدة ${fmt(day.opening)}`, "bg-primary/10 text-primary")}<span>+</span>
@@ -172,6 +176,40 @@ export default function TreasuryDailyBoard() {
       <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-primary">
         <Info className="h-4 w-4" /> شيكات تحت التحصيل = رصيد منفصل تماماً — لا يدخل في معادلة الكاش أبداً
       </div>
+
+      <Heading>الكشف — T-Account (لكل عملة كشف مستقل)</Heading>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          <div className="grid grid-cols-2 text-sm font-bold">
+            <div className="bg-success/10 p-3 text-success">وارد (دائن) ▲ — التاريخ / السند / البيان / المبلغ</div>
+            <div className="bg-destructive/10 p-3 text-destructive">منصرف (مدين) ▼ — التاريخ / السند / البيان / المبلغ</div>
+          </div>
+          {Array.from({ length: rows }).map((_, i) => (
+            <div key={i} className="grid grid-cols-2 border-t text-sm">
+              {[ins[i], outs[i]].map((v, j) => (
+                <div key={j} className={`flex justify-between gap-3 p-3 ${j === 0 ? "border-l" : ""}`}>
+                  {v ? (
+                    <div className="min-w-0">
+                      <div className="text-xs text-muted-foreground">{toDMY(v.voucher_date)} — {v.voucher_no}</div>
+                      <div><span className="font-semibold">البيان: </span>{[v.description, v.party_name].filter(Boolean).join(" — ") || "—"}</div>
+                    </div>
+                  ) : <span>—</span>}
+                  {v && <span className={`shrink-0 font-bold ${j === 0 ? "text-success" : "text-destructive"}`}>{fmt(Number(v.amount))}</span>}
+                </div>
+              ))}
+            </div>
+          ))}
+          <div className="grid grid-cols-2 border-t bg-muted/50 text-sm font-bold">
+            <div className="flex justify-between border-l p-3"><span>إجمالي الوارد</span><span className="text-success">{fmt(day.receipts)}</span></div>
+            <div className="flex justify-between p-3"><span>إجمالي المنصرف</span><span className="text-destructive">{fmt(day.payments)}</span></div>
+          </div>
+          <div className="grid grid-cols-3 bg-primary p-4 text-center text-primary-foreground">
+            <div><div className="text-xs opacity-80">رصيد أول + وارد − منصرف</div><div className="font-bold">{fmt(day.cash)}</div></div>
+            <div><div className="text-xs opacity-80">− معلقات / سلف</div><div className="font-bold text-warning">{fmt(day.pending)} / {fmt(day.advances)}</div></div>
+            <div><div className="text-xs opacity-80">الرصيد الفعلي</div><div className="font-bold">{fmt(day.final)}</div></div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Heading>كشف الحركة {period}</Heading>
       <Card className="overflow-x-auto">
@@ -194,34 +232,6 @@ export default function TreasuryDailyBoard() {
         </CardContent>
       </Card>
 
-      <Heading>الكشف — T-Account (لكل عملة كشف مستقل)</Heading>
-      <Card className="overflow-hidden">
-        <CardContent className="p-0">
-          <div className="grid grid-cols-2 text-sm font-bold">
-            <div className="bg-success/10 p-3 text-success">وارد (دائن) ▲</div>
-            <div className="bg-destructive/10 p-3 text-destructive">منصرف (مدين) ▼</div>
-          </div>
-          {Array.from({ length: rows }).map((_, i) => (
-            <div key={i} className="grid grid-cols-2 border-t text-sm">
-              {[ins[i], outs[i]].map((v, j) => (
-                <div key={j} className={`flex justify-between p-3 ${j === 0 ? "border-l" : ""}`}>
-                  <span>{v ? (v.description || v.party_name || v.voucher_no) : "—"}</span>
-                  {v && <span className={j === 0 ? "text-success" : "text-destructive"}>{fmt(Number(v.amount))}</span>}
-                </div>
-              ))}
-            </div>
-          ))}
-          <div className="grid grid-cols-2 border-t bg-muted/50 text-sm font-bold">
-            <div className="flex justify-between border-l p-3"><span>إجمالي الوارد</span><span className="text-success">{fmt(day.receipts)}</span></div>
-            <div className="flex justify-between p-3"><span>إجمالي المنصرف</span><span className="text-destructive">{fmt(day.payments)}</span></div>
-          </div>
-          <div className="grid grid-cols-3 bg-primary p-4 text-center text-primary-foreground">
-            <div><div className="text-xs opacity-80">رصيد أول + وارد − منصرف</div><div className="font-bold">{fmt(day.cash)}</div></div>
-            <div><div className="text-xs opacity-80">− معلقات / سلف</div><div className="font-bold text-warning">{fmt(day.pending)} / {fmt(day.advances)}</div></div>
-            <div><div className="text-xs opacity-80">الرصيد الفعلي</div><div className="font-bold">{fmt(day.final)}</div></div>
-          </div>
-        </CardContent>
-      </Card>
 
       <Heading>بيان سلف الموظفين ({fmt(day.advances)})</Heading>
       <div className="overflow-x-auto">
@@ -269,6 +279,21 @@ export default function TreasuryDailyBoard() {
           <DialogFooter><Button variant="outline" onClick={() => setRepayTarget(null)}>إلغاء</Button><Button disabled={recovery.isPending} onClick={() => recovery.mutate()}>تسجيل السداد</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+      <Heading>أنواع الأذون الثلاثة</Heading>
+      <div className="grid gap-3 md:grid-cols-3">
+        {[
+          { t: "إذن استلام", e: "Receipt Voucher", d: "وارد / دائن", c: "border-success/40 bg-success/10 text-success" },
+          { t: "إذن صرف", e: "Payment Voucher", d: "صادر / مدين", c: "border-destructive/40 bg-destructive/10 text-destructive" },
+          { t: "إذن معلق", e: "Pending Voucher", d: "سلفة مؤقتة — لم تُسوَّ", c: "border-warning/40 bg-warning/10 text-warning" },
+        ].map((x) => (
+          <div key={x.t} className={`rounded-lg border p-4 text-center ${x.c}`}>
+            <div className="font-bold">{x.t}</div>
+            <div className="text-xs opacity-80">{x.e}</div>
+            <div className="text-xs opacity-80">{x.d}</div>
+          </div>
+        ))}
+      </div>
+
     </div>
   );
 }
