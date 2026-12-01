@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Info, Printer, FileSpreadsheet, FileText } from "lucide-react";
-import { exportToExcel } from "@/lib/exportExcel";
+import { exportTreasuryWorkbook } from "@/lib/exportExcel";
 import { printRtlReport } from "@/lib/printTable";
 import { computeRange, isPending, isAdvance, isCustody, advanceRemaining, TVoucher } from "@/lib/treasuryBalance";
 import { useAuth } from "@/contexts/AuthContext";
@@ -85,12 +85,16 @@ export default function TreasuryDailyBoard() {
   const settled = pendings.filter((v) => v.status === "settled");
   const rows = Math.max(ins.length, outs.length, 1);
 
+  const bayan = (v: Row) => [v.description, v.party_name].filter(Boolean).join(" — ") || "—";
+  const tSide = (v: Row | undefined, money: (n: number) => string | number) => v ? [toDMY(v.voucher_date), v.voucher_no, bayan(v), money(Number(v.amount))] : ["", "", "", ""];
+  const tRows = Array.from({ length: rows }, (_, i) => [...tSide(ins[i], fmt), ...tSide(outs[i], fmt)]);
+  const tRowsRaw = Array.from({ length: rows }, (_, i) => [...tSide(ins[i], (n) => n), ...tSide(outs[i], (n) => n)]);
   const statement = [...ins, ...outs].sort((a, b) => a.voucher_date.localeCompare(b.voucher_date) || a.voucher_no.localeCompare(b.voucher_no));
   let run = day.opening;
   const stRows = statement.map((v) => {
     const isIn = v.voucher_type === "receipt"; const amt = Number(v.amount);
     run += isIn ? amt : -amt;
-    return { date: toDMY(v.voucher_date), no: v.voucher_no, desc: v.description || v.party_name || "", inAmt: isIn ? amt : 0, outAmt: isIn ? 0 : amt, bal: run };
+    return { date: toDMY(v.voucher_date), no: v.voucher_no, desc: bayan(v), inAmt: isIn ? amt : 0, outAmt: isIn ? 0 : amt, bal: run };
   });
   const period = `من ${toDMY(from)} إلى ${toDMY(to)} — ${currency}`;
   const summary: [string, string][] = [["رصيد أول المدة", fmt(day.opening)], ["إجمالي وارد", fmt(day.receipts)], ["إجمالي منصرف", fmt(day.payments)], ["رصيد كاش", fmt(day.cash)], ["معلقات", fmt(day.pending)], ["السلف", fmt(day.advances)], ["الرصيد النهائي", fmt(day.final)]];
@@ -99,17 +103,16 @@ export default function TreasuryDailyBoard() {
     body: [["", "", "رصيد أول المدة", "", "", fmt(day.opening)], ...stRows.map((r) => [r.date, r.no, r.desc, r.inAmt ? fmt(r.inAmt) : "", r.outAmt ? fmt(r.outAmt) : "", fmt(r.bal)])],
     footer: ["", "", "الإجمالي", fmt(day.receipts), fmt(day.payments), fmt(day.cash)],
     sections: [
-      { title: "الخزينة — T-Account", head: ["الوارد — رقم السند / البيان", "المبلغ", "المنصرف — رقم السند / البيان", "المبلغ"], body: Array.from({ length: rows }, (_, i) => [ins[i] ? `${ins[i].voucher_no} — ${ins[i].description}` : "", ins[i] ? fmt(Number(ins[i].amount)) : "", outs[i] ? `${outs[i].voucher_no} — ${outs[i].description}` : "", outs[i] ? fmt(Number(outs[i].amount)) : ""]), footer: ["إجمالي وارد", fmt(day.receipts), "إجمالي منصرف", fmt(day.payments)] },
-      { title: "بيان المعلقات", head: ["التاريخ", "السند", "البيان", "المبلغ", "الحالة", "المسوّى"], body: pendings.map((v) => [toDMY(v.voucher_date), v.voucher_no, v.description || v.party_name || "", fmt(Number(v.amount)), v.status === "settled" ? "مسوّى" : "نشط", fmt(Number(v.settled_amount || 0))]) },
+      { title: "الخزينة — T-Account", head: ["الوارد — التاريخ", "رقم السند", "البيان", "المبلغ", "المنصرف — التاريخ", "رقم السند", "البيان", "المبلغ"], body: tRows, footer: ["", "", "إجمالي الوارد", fmt(day.receipts), "", "", "إجمالي المنصرف", fmt(day.payments)] },
+      { title: "بيان المعلقات", head: ["التاريخ", "السند", "البيان", "المبلغ", "الحالة", "المسوّى"], body: pendings.map((v) => [toDMY(v.voucher_date), v.voucher_no, bayan(v), fmt(Number(v.amount)), v.status === "settled" ? "مسوّى" : "نشط", fmt(Number(v.settled_amount || 0))]) },
       { title: "بيان سلف الموظفين — HR", head: ["التاريخ", "السند", "الموظف", "السلفة", "المسدد", "المتبقي", "خطة السداد"], body: advances.map((v) => [toDMY(v.voucher_date), v.voucher_no, v.party_name || v.description, fmt(Number(v.amount)), fmt(Number(v.recovered_amount || 0)), fmt(advanceRemaining(v)), v.repayment_plan || "—"]) },
     ] });
-  const doExcel = () => exportToExcel([
-    { "التاريخ": "", "رقم الإذن": "", "البيان": "رصيد أول المدة", "وارد": "", "منصرف": "", "الرصيد": day.opening },
-    ...stRows.map((r) => ({ "التاريخ": r.date, "رقم الإذن": r.no, "البيان": r.desc, "وارد": r.inAmt || "", "منصرف": r.outAmt || "", "الرصيد": r.bal })),
-    { "التاريخ": "", "رقم الإذن": "", "البيان": "الإجمالي", "وارد": day.receipts, "منصرف": day.payments, "الرصيد": day.cash },
-    { "التاريخ": "", "رقم الإذن": "", "البيان": "معلقات", "وارد": "", "منصرف": "", "الرصيد": day.pending },
-    { "التاريخ": "", "رقم الإذن": "", "البيان": "الرصيد النهائي", "وارد": "", "منصرف": "", "الرصيد": day.final },
-  ], "Treasury", `treasury-statement-${currency}-${from}_${to}.xlsx`);
+  const doExcel = () => exportTreasuryWorkbook(`treasury-statement-${currency}-${from}_${to}.xlsx`, period, [
+    { name: "كشف الحركة", title: "كشف حركة الخزينة", summary, head, body: [["", "", "رصيد أول المدة", "", "", day.opening], ...stRows.map((r) => [r.date, r.no, r.desc, r.inAmt || "", r.outAmt || "", r.bal]), ["", "", "الإجمالي", day.receipts, day.payments, day.cash], ["", "", "معلقات", "", "", day.pending], ["", "", "السلف", "", "", day.advances], ["", "", "الرصيد النهائي", "", "", day.final]] },
+    { name: "T-Account", title: "الخزينة — T-Account", head: ["الوارد — التاريخ", "رقم السند", "البيان", "المبلغ", "المنصرف — التاريخ", "رقم السند", "البيان", "المبلغ"], body: [...tRowsRaw, ["", "", "إجمالي الوارد", day.receipts, "", "", "إجمالي المنصرف", day.payments]] },
+    { name: "المعلقات", title: "بيان المعلقات", head: ["التاريخ", "السند", "البيان", "المبلغ", "الحالة", "المسوّى"], body: pendings.map((v) => [toDMY(v.voucher_date), v.voucher_no, bayan(v), Number(v.amount), v.status === "settled" ? "مسوّى" : "نشط", Number(v.settled_amount || 0)]) },
+    { name: "السلف", title: "بيان سلف الموظفين", head: ["التاريخ", "السند", "الموظف", "السلفة", "المسدد", "المتبقي", "خطة السداد"], body: advances.map((v) => [toDMY(v.voucher_date), v.voucher_no, v.party_name || v.description || "", Number(v.amount), Number(v.recovered_amount || 0), advanceRemaining(v), v.repayment_plan || "—"]) },
+  ]);
 
   const pill = (label: string, cls: string) => (
     <div className={`rounded-lg px-4 py-3 text-sm font-bold ${cls}`}>{label}</div>
