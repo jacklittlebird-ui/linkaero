@@ -20,3 +20,5 @@
 - [x] Chart of accounts: new account must have a parent (inherits type, level)
 - [x] Income statement: Revenue, Direct costs, Station costs, Gross profit, G&A, Other items, Net profit
 - [x] Calendar picker on every date field in accounting/treasury tabs
+
+- [x] Rebuild treasury overview with financial cards, real-data charts and internal balance-equation tab; authenticated desktop/mobile, period controls, account selection, Excel download and Meeza voucher navigation verified without new financial records.

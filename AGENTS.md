@@ -16,3 +16,5 @@
 - Treasury range statements and monthly flight-cost reports load all matching vouchers in ordered pages and refresh after voucher changes; this prevents API row limits and cached reports hiding financial movements.
 - Treasury advances are reported separately from custody and repaid only through record_advance_recovery, which creates a posted receipt voucher; this keeps HR balances, cash and the ledger consistent.
 - Cost vouchers enforce airline, station, service type and supplier both in the form and with a database trigger; this keeps cost reports complete for all clients.
+
+- Treasury charts consume the same projected pool movements and currency-scoped summaries as statements; this keeps visual analytics consistent without combining currencies or changing ledger logic.

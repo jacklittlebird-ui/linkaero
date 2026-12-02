@@ -6,7 +6,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Info, Printer, FileSpreadsheet, FileText } from "lucide-react";
+import { Printer, FileSpreadsheet, FileText, Wallet, CreditCard, Receipt, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Clock3, Plus, RefreshCw } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/ui/skeleton";
+import TreasuryCharts from "./TreasuryCharts";
 import { exportTreasuryWorkbook } from "@/lib/exportExcel";
 import { printRtlReport } from "@/lib/printTable";
 import { computeRange, isPending, isAdvance, isCustody, advanceRemaining, isOperationalVoucher, projectTreasuryPool, type TreasuryPool, TVoucher } from "@/lib/treasuryBalance";
@@ -87,7 +90,7 @@ export default function TreasuryDailyBoard() {
     return s.length ? s.sort((a, b) => (a === "EGP" ? -1 : b === "EGP" ? 1 : a.localeCompare(b))) : ["EGP"];
   }, [vouchers, poolAccounts, pool]);
   const [cur, setCur] = useState<string | null>(null);
-  const currency = cur ?? currencies[0];
+  const currency = cur && currencies.includes(cur) ? cur : currencies[0];
 
   const day = computeRange(vouchers, currency, from, to, initialBalance(currency));
   const inRange = (v: Row) => v.voucher_date >= from && v.voucher_date <= to;
@@ -129,96 +132,83 @@ export default function TreasuryDailyBoard() {
     { name: "السلف", title: "بيان سلف الموظفين", head: ["التاريخ", "السند", "الموظف", "السلفة", "المسدد", "المتبقي", "خطة السداد"], body: advances.map((v) => [toDMY(v.voucher_date), v.voucher_no, v.party_name || v.description || "", Number(v.amount), Number(v.recovered_amount || 0), advanceRemaining(v), v.repayment_plan || "—"]) },
   ]);
 
-  const pill = (label: string, cls: string) => (
-    <div className={`rounded-lg px-4 py-3 text-sm font-bold ${cls}`}>{label}</div>
-  );
+  const poolSummaries = (["cash", "meeza", "collection_cheques"] as TreasuryPool[]).map((p) => {
+    const movements = projectTreasuryPool(allVouchers, poolAccounts, p);
+    const values = Array.from(new Set(["EGP", ...poolAccounts.filter((a) => a.treasury_kind === p).map((a) => a.currency), ...movements.map((v) => v.currency)])).map((c) => ({ currency: c, ...computeRange(movements, c, from, to, initialBalance(c, p)) }));
+    return { pool: p, name: p === "cash" ? "الخزينة النقدية" : p === "meeza" ? "كارت ميزة" : "شيكات تحت التحصيل", icon: p === "cash" ? Wallet : p === "meeza" ? CreditCard : Receipt, values };
+  });
+  const selectPeriod = (kind: "today" | "week" | "month") => {
+    const end = new Date();
+    const begin = new Date(end);
+    if (kind === "week") begin.setDate(begin.getDate() - 6);
+    if (kind === "month") begin.setDate(1);
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    setFromText(toDMY(iso(begin))); setToText(toDMY(iso(end)));
+  };
 
   return (
     <div dir="rtl" className="w-[calc(100cqw-3rem)] max-md:w-full min-w-0 space-y-6">
       <TreasuryNotices />
-      <Heading>الأرصدة التشغيلية</Heading>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {(["cash", "meeza", "collection_cheques"] as TreasuryPool[]).map((p) => {
-          const label = p === "cash" ? "الخزينة النقدية" : p === "meeza" ? "كارت ميزة" : "شيكات تحت التحصيل";
-          const movements = projectTreasuryPool(allVouchers, poolAccounts, p);
-          return <Button key={p} variant={pool === p ? "default" : "outline"} className="h-auto flex-col items-start gap-2 whitespace-normal p-4" onClick={() => { setPool(p); setCur(null); }}>
-            <span>{label}</span>
-            {Array.from(new Set(["EGP", ...poolAccounts.filter((a) => a.treasury_kind === p).map((a) => a.currency), ...movements.map((v) => v.currency)])).filter((c) => c === "EGP" || computeRange(movements, c, from, to, initialBalance(c, p)).final !== 0).map((c) => <span key={c} className="text-sm">{c}: {fmt(computeRange(movements, c, from, to, initialBalance(c, p)).final)}</span>)}
-          </Button>;
-        })}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline"><Link to="/accounting/treasury-vouchers?tab=general&fund=meeza">تمويل كارت ميزة من الخزينة</Link></Button>
-        <Button asChild variant="outline"><Link to="/accounting/treasury-vouchers?tab=meeza">سند صرف كارت ميزة</Link></Button>
-        <Button asChild variant="outline"><Link to="/accounting/treasury-vouchers?tab=collection_receipt">سند استلام شيكات</Link></Button>
-        <Button asChild variant="outline"><Link to="/accounting/treasury-vouchers?tab=collection_payment">سند صرف شيكات</Link></Button>
-      </div>
-      <div className="flex flex-wrap items-end gap-4">
-        <div>
-          <Label htmlFor="tb-from">من تاريخ (DD/MM/YYYY)</Label>
-          <div className="flex gap-1"><Input id="tb-from" value={fromText} maxLength={10} className="w-36" onChange={(e) => setFromText(mask(e.target.value))} />
-          <CalendarButton value={fromDMY(fromText)} onPick={(iso) => setFromText(toDMY(iso))} /></div>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5"><Label htmlFor="tb-from">من تاريخ</Label><div className="flex gap-1"><Input id="tb-from" value={fromText} maxLength={10} className="w-32 bg-card" dir="ltr" onChange={(e) => setFromText(mask(e.target.value))} /><CalendarButton value={fromDMY(fromText)} onPick={(iso) => setFromText(toDMY(iso))} /></div></div>
+          <div className="space-y-1.5"><Label htmlFor="tb-to">إلى تاريخ</Label><div className="flex gap-1"><Input id="tb-to" value={toText} maxLength={10} className="w-32 bg-card" dir="ltr" onChange={(e) => setToText(mask(e.target.value))} /><CalendarButton value={fromDMY(toText)} onPick={(iso) => setToText(toDMY(iso))} /></div></div>
+          <div className="flex gap-1 rounded-md bg-muted p-1">{([['today', 'اليوم'], ['week', 'آخر 7 أيام'], ['month', 'هذا الشهر']] as const).map(([key, label]) => <Button key={key} size="sm" variant="ghost" onClick={() => selectPeriod(key)}>{label}</Button>)}</div>
         </div>
-        <div>
-          <Label htmlFor="tb-to">إلى تاريخ (DD/MM/YYYY)</Label>
-          <div className="flex gap-1"><Input id="tb-to" value={toText} maxLength={10} className="w-36" onChange={(e) => setToText(mask(e.target.value))} />
-          <CalendarButton value={fromDMY(toText)} onPick={(iso) => setToText(toDMY(iso))} /></div>
+        <div className="flex items-center gap-1">
+          <Button size="icon" variant="outline" aria-label="تحديث الأرصدة" title="تحديث الأرصدة" onClick={() => { qc.invalidateQueries({ queryKey: ["treasury_vouchers_board"] }); qc.invalidateQueries({ queryKey: ["treasury_pool_accounts"] }); }}><RefreshCw className="h-4 w-4" /></Button>
+          <Button size="icon" variant="outline" onClick={doPrint} disabled={isLoading || !!error || !!accountsError} aria-label="طباعة" title="طباعة"><Printer className="h-4 w-4" /></Button>
+          <Button size="icon" variant="outline" onClick={doPrint} disabled={isLoading || !!error || !!accountsError} aria-label="تصدير PDF" title="تصدير PDF"><FileText className="h-4 w-4" /></Button>
+          <Button size="icon" variant="outline" onClick={doExcel} disabled={isLoading || !!error || !!accountsError} aria-label="تصدير Excel" title="تصدير Excel"><FileSpreadsheet className="h-4 w-4" /></Button>
+          <Button asChild size="sm" className="ms-2"><Link to="/accounting/treasury-vouchers"><Plus className="me-1 h-4 w-4" />سند جديد</Link></Button>
         </div>
-        <div>
-          <Label>العملة</Label>
-          <div className="flex gap-1">
-            {currencies.map((c) => (
-              <Button key={c} size="sm" variant={c === currency ? "default" : "outline"} onClick={() => setCur(c)}>{c}</Button>
-            ))}
+      </div>
+      {(error || accountsError) && <p role="alert" className="text-destructive">تعذر تحميل أرصدة الخزينة؛ أعد المحاولة.</p>}
+      <div className="grid gap-4 md:grid-cols-3">
+        {poolSummaries.map((item) => <Button key={item.pool} variant="outline" onClick={() => { setPool(item.pool); setCur(null); }} className={`h-auto min-h-[154px] items-stretch whitespace-normal bg-card p-5 text-right shadow-none ${pool === item.pool ? "border-primary ring-1 ring-primary/20" : "border-border"}`}>
+          <div className="w-full min-w-0">
+            <div className="mb-4 flex items-center justify-between gap-2"><span className="text-base font-bold">{item.name}</span><span className={`rounded-md p-2 ${item.pool === "cash" ? "bg-success/10 text-success" : item.pool === "meeza" ? "bg-primary/10 text-primary" : "bg-warning/10 text-warning"}`}><item.icon className="h-5 w-5" /></span></div>
+            <div className="flex flex-wrap items-baseline justify-between gap-3"><strong className="break-all text-3xl tabular-nums" dir="ltr">{isLoading ? "…" : fmt(item.values.find((value) => value.currency === currency)?.final ?? 0)}</strong><span className="text-sm text-muted-foreground">{currency}</span></div>
+            <div className="mt-3 text-xs font-normal text-muted-foreground">{toDMY(to)}</div>
           </div>
-        </div>
-        <Button asChild variant="outline" size="sm"><Link to="/accounting/treasury-vouchers">إصدار إذن جديد</Link></Button>
-        <Button variant="outline" size="sm" onClick={doPrint} disabled={isLoading || !!error}><Printer className="ms-1 h-4 w-4" />طباعة</Button>
-        <Button variant="outline" size="sm" onClick={doPrint} disabled={isLoading || !!error}><FileText className="ms-1 h-4 w-4" />تصدير PDF</Button>
-        <Button variant="outline" size="sm" onClick={doExcel} disabled={isLoading || !!error}><FileSpreadsheet className="ms-1 h-4 w-4" />تصدير Excel</Button>
+        </Button>)}
       </div>
-      {(error || accountsError) && <p role="alert" className="text-destructive">تعذر تحميل كشف حركة الخزينة؛ أعد المحاولة.</p>}
-      <p className="text-xs text-muted-foreground">تصدير PDF يفتح نافذة الطباعة — اختر «حفظ بصيغة PDF».</p>
-
-      <Heading>أرصدة جميع العملات حتى {toDMY(to)}</Heading>
+      <nav className="flex flex-wrap gap-2" aria-label="تسجيل حركات ميزة والشيكات">
+        <Button asChild variant="outline" size="sm"><Link to="/accounting/treasury-vouchers?tab=general&fund=meeza"><Plus className="me-1 h-4 w-4" />تمويل كارت ميزة</Link></Button>
+        <Button asChild variant="outline" size="sm"><Link to="/accounting/treasury-vouchers?tab=meeza"><CreditCard className="me-1 h-4 w-4" />سند صرف كارت ميزة</Link></Button>
+        <Button asChild variant="outline" size="sm"><Link to="/accounting/treasury-vouchers?tab=collection_receipt"><ArrowDownLeft className="me-1 h-4 w-4" />سند استلام شيكات</Link></Button>
+        <Button asChild variant="outline" size="sm"><Link to="/accounting/treasury-vouchers?tab=collection_payment"><ArrowUpRight className="me-1 h-4 w-4" />سند صرف شيكات</Link></Button>
+      </nav>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"><h2 className="text-lg font-bold">{poolName}</h2><div className="flex flex-wrap items-center gap-2"><span className="text-sm text-muted-foreground">العملة</span>{currencies.map((c) => <Button key={c} size="sm" variant={c === currency ? "default" : "outline"} onClick={() => setCur(c)}>{c}</Button>)}</div></div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {currencies.map((c) => {
-          const r = computeRange(vouchers, c, from, to, initialBalance(c));
-          return (
-            <Button key={c} type="button" variant="outline" onClick={() => setCur(c)} className={`h-auto block rounded-lg border p-4 text-right transition ${c === currency ? "border-primary bg-primary/5 ring-2 ring-primary/30" : "bg-card hover:bg-muted/50"}`}>
-              <div className="flex items-center justify-between"><span className="text-lg font-bold">{c}</span><span className="text-xs text-muted-foreground">الرصيد الفعلي</span></div>
-              <div className="mt-1 text-2xl font-bold text-primary">{fmt(r.final)}</div>
-              <div className="mt-2 grid grid-cols-3 gap-1 text-xs">
-                <div><div className="text-muted-foreground">وارد</div><div className="font-bold text-success">{fmt(r.receipts)}</div></div>
-                <div><div className="text-muted-foreground">منصرف</div><div className="font-bold text-destructive">{fmt(r.payments)}</div></div>
-                <div><div className="text-muted-foreground">معلقات/سلف</div><div className="font-bold text-warning">{fmt(r.pending + r.advances)}</div></div>
-              </div>
-            </Button>
-          );
-        })}
-        {currencies.length === 0 && <p className="text-sm text-muted-foreground">لا توجد أرصدة بعد</p>}
+        {[
+          { label: "إجمالي الوارد", amount: day.receipts, icon: ArrowDownLeft, color: "text-success", bg: "bg-success/10" },
+          { label: "إجمالي المنصرف", amount: day.payments, icon: ArrowUpRight, color: "text-rose", bg: "bg-rose/10" },
+          { label: "صافي حركة الفترة", amount: day.receipts - day.payments, icon: ArrowLeftRight, color: "text-primary", bg: "bg-primary/10" },
+          { label: "المعلقات والسلف", amount: day.pending + day.advances, icon: Clock3, color: "text-warning", bg: "bg-warning/10" },
+        ].map((metric) => <Card key={metric.label} className="shadow-none"><CardContent className="p-4"><div className="flex items-center justify-between gap-2"><span className="text-sm text-muted-foreground">{metric.label}</span><metric.icon className={`h-4 w-4 ${metric.color}`} /></div><div className="mt-3 flex flex-wrap items-baseline gap-2">{isLoading ? <Skeleton className="h-8 w-28" /> : <strong className="break-all text-2xl tabular-nums" dir="ltr">{fmt(metric.amount)}</strong>}<span className="text-xs text-muted-foreground">{currency}</span></div></CardContent></Card>)}
       </div>
-
-      <Heading>معادلة الرصيد لكل عملة ({currency})</Heading>
-      <div className="flex flex-wrap items-center gap-2 text-center">
-        {pill(`رصيد أول المدة ${fmt(day.opening)}`, "bg-primary/10 text-primary")}<span>+</span>
-        {pill(`إجمالي وارد ${fmt(day.receipts)}`, "bg-success/10 text-success")}<span>−</span>
-        {pill(`إجمالي منصرف ${fmt(day.payments)}`, "bg-destructive/10 text-destructive")}<span>=</span>
-        {pill(`رصيد كاش ${fmt(day.cash)}`, "bg-success/10 text-success")}<span>−</span>
-        {pill(`معلقات ${fmt(day.pending)}`, "bg-warning/10 text-warning")}<span>−</span>
-        {pill(`السلف ${fmt(day.advances)}`, "bg-warning/10 text-warning")}<span>=</span>
-        {pill(`الرصيد النهائي ${fmt(day.final)}`, "bg-primary text-primary-foreground")}
-      </div>
-      <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-primary">
-        <Info className="h-4 w-4" /> شيكات تحت التحصيل = رصيد منفصل تماماً — لا يدخل في معادلة الكاش أبداً
-      </div>
-
+      <Tabs defaultValue="overview" className="min-w-0">
+        <div className="overflow-x-auto border-b"><TabsList className="h-auto min-w-max justify-start gap-1 rounded-none bg-transparent p-0">
+          {[["overview", "التحليلات"], ["equation", "معادلة الرصيد"], ["statement", "كشف الحركة"], ["taccount", "T-Account"], ["settlements", "العهد والسلف"]].map(([value, title]) => <TabsTrigger key={value} value={value} data-no-translate={value === "taccount" ? "true" : undefined} className="rounded-none border-b-2 border-transparent px-4 py-3 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">{title}</TabsTrigger>)}
+        </TabsList></div>
+        <TabsContent value="overview" className="space-y-6 pt-5">
+          <TreasuryCharts incoming={ins} outgoing={outs} from={from} to={to} currency={currency} balances={poolSummaries.map((item) => ({ name: item.pool === "cash" ? "النقدية" : item.pool === "meeza" ? "ميزة" : "الشيكات", balance: item.values.find((v) => v.currency === currency)?.final ?? 0 }))} />
+          <div className="border-t pt-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-bold">أحدث الحركات</h2><Button variant="ghost" size="sm" asChild><Link to="/accounting/treasury-vouchers">سندات الخزينة</Link></Button></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[540px] text-sm"><thead className="bg-muted/50"><tr>{["التاريخ", "السند", "البيان", "وارد", "منصرف"].map((h) => <th className="p-3 text-right font-medium text-muted-foreground" key={h}>{h}</th>)}</tr></thead><tbody>{stRows.slice(-6).reverse().map((r, i) => <tr key={i} className="border-b"><td className="whitespace-nowrap p-3">{r.date}</td><td className="whitespace-nowrap p-3">{r.no}</td><td className="max-w-xs break-words p-3">{r.desc}</td><td className="p-3 font-semibold text-success">{r.inAmt ? fmt(r.inAmt) : "—"}</td><td className="p-3 font-semibold text-rose">{r.outAmt ? fmt(r.outAmt) : "—"}</td></tr>)}{!stRows.length && <tr><td colSpan={5} className="py-8 text-center text-muted-foreground">{isLoading ? "جارٍ تحميل الحركات…" : "لا توجد حركات في هذه الفترة"}</td></tr>}</tbody></table></div></div>
+          <section className="border-t pt-5"><h2 className="mb-4 font-bold">أرصدة جميع العملات</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{currencies.map((c) => { const balance = computeRange(vouchers, c, from, to, initialBalance(c)); return <Button key={c} variant="outline" onClick={() => setCur(c)} className="h-auto min-h-20 flex-col items-start gap-2 bg-card p-3"><span className="text-xs text-muted-foreground">{c}</span><strong className="max-w-full break-all text-lg tabular-nums" dir="ltr">{fmt(balance.final)}</strong></Button>; })}</div></section>
+        </TabsContent>
+        <TabsContent value="equation" className="space-y-6 pt-5">
+          <Heading>معادلة الرصيد لكل عملة — {poolName}</Heading>
+          {currencies.map((c) => { const r = computeRange(vouchers, c, from, to, initialBalance(c)); return <section key={c} className="border-b pb-6"><div className="mb-4 flex items-center justify-between"><h3 className="text-lg font-bold">{c}</h3><span className="text-sm text-muted-foreground">حتى {toDMY(to)}</span></div><div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">{[["رصيد أول المدة", r.opening], ["+ الوارد", r.receipts], ["− المنصرف", r.payments], ["− المعلقات", r.pending], ["− السلف", r.advances], ["= الرصيد الفعلي", r.final]].map(([label, amount], i) => <div key={String(label)} className={`border-s-2 ps-3 ${i === 5 ? "border-primary text-primary" : "border-border"}`}><div className="text-sm">{label}</div><strong className="mt-1 block break-all text-xl tabular-nums" dir="ltr">{fmt(Number(amount))}</strong></div>)}</div></section>; })}
+        </TabsContent>
+        <TabsContent value="taccount" className="space-y-4 pt-5">
       <Heading>{poolName} — T-Account ({currency})</Heading>
-      <Card className="overflow-hidden">
-        <CardContent className="p-0">
+      <Card className="overflow-x-auto shadow-none">
+        <CardContent className="min-w-[600px] p-0">
           <div className="grid grid-cols-2 text-sm font-bold">
-            <div className="bg-success/10 p-3 text-success">وارد (دائن) ▲ — التاريخ / السند / البيان / المبلغ</div>
-            <div className="bg-destructive/10 p-3 text-destructive">منصرف (مدين) ▼ — التاريخ / السند / البيان / المبلغ</div>
+            <div className="bg-success/10 p-3 text-success">الوارد — التاريخ / السند / البيان / المبلغ</div>
+            <div className="bg-destructive/10 p-3 text-destructive">المنصرف — التاريخ / السند / البيان / المبلغ</div>
           </div>
           {Array.from({ length: rows }).map((_, i) => (
             <div key={i} className="grid grid-cols-2 border-t text-sm">
@@ -239,18 +229,15 @@ export default function TreasuryDailyBoard() {
             <div className="flex justify-between border-l p-3"><span>إجمالي الوارد</span><span className="text-success">{fmt(day.receipts)}</span></div>
             <div className="flex justify-between p-3"><span>إجمالي المنصرف</span><span className="text-destructive">{fmt(day.payments)}</span></div>
           </div>
-          <div className="grid grid-cols-3 bg-primary p-4 text-center text-primary-foreground">
-            <div><div className="text-xs opacity-80">رصيد أول + وارد − منصرف</div><div className="font-bold">{fmt(day.cash)}</div></div>
-            <div><div className="text-xs opacity-80">− معلقات / سلف</div><div className="font-bold text-warning">{fmt(day.pending)} / {fmt(day.advances)}</div></div>
-            <div><div className="text-xs opacity-80">الرصيد الفعلي</div><div className="font-bold">{fmt(day.final)}</div></div>
-          </div>
         </CardContent>
       </Card>
 
+        </TabsContent>
+        <TabsContent value="statement" className="space-y-4 pt-5">
       <Heading>كشف الحركة {period}</Heading>
       <Card className="overflow-x-auto">
         <CardContent className="p-0">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-muted/50"><tr>{head.map((h) => <th key={h} className="p-2 text-right">{h}</th>)}</tr></thead>
             <tbody>
               <tr className="border-t font-bold"><td className="p-2" colSpan={5}>رصيد أول المدة</td><td className="p-2">{fmt(day.opening)}</td></tr>
@@ -269,9 +256,11 @@ export default function TreasuryDailyBoard() {
       </Card>
 
 
+        </TabsContent>
+        <TabsContent value="settlements" className="space-y-4 pt-5">
       <Heading>بيان سلف الموظفين ({fmt(day.advances)})</Heading>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-muted"><tr>{["التاريخ", "السند", "الموظف", "السلفة", "المسدد", "المتبقي", "التسوية"].map((h) => <th className="p-2 text-right" key={h}>{h}</th>)}</tr></thead>
           <tbody>{advances.map((v) => <tr className="border-t" key={v.id}>
             <td className="p-2">{toDMY(v.voucher_date)}</td><td className="p-2">{v.voucher_no}</td><td className="p-2">{v.party_name || v.description}</td>
@@ -304,9 +293,8 @@ export default function TreasuryDailyBoard() {
             ))}
         </div>
       </div>
-      <div className="rounded-lg border border-success/40 bg-success/5 p-3 text-sm">
-        عند التسوية: المبلغ المصروف فعلاً ← إذن صرف ببنوده | المرتجع ← يعود للكاش | المعلق ← يختفي من الرصيد
-      </div>
+        </TabsContent>
+      </Tabs>
       <Dialog open={!!repayTarget} onOpenChange={(open) => { if (!open) setRepayTarget(null); }}>
         <DialogContent dir="rtl"><DialogHeader><DialogTitle>تسوية سلفة — {repayTarget?.voucher_no}</DialogTitle></DialogHeader>
           <p>{repayTarget?.party_name} — المتبقي: {repayTarget ? fmt(advanceRemaining(repayTarget)) : ""} {repayTarget?.currency}</p>
@@ -315,21 +303,6 @@ export default function TreasuryDailyBoard() {
           <DialogFooter><Button variant="outline" onClick={() => setRepayTarget(null)}>إلغاء</Button><Button disabled={recovery.isPending} onClick={() => recovery.mutate()}>تسجيل السداد</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-      <Heading>أنواع الأذون الثلاثة</Heading>
-      <div className="grid gap-3 md:grid-cols-3">
-        {[
-          { t: "إذن استلام", e: "Receipt Voucher", d: "وارد / دائن", c: "border-success/40 bg-success/10 text-success" },
-          { t: "إذن صرف", e: "Payment Voucher", d: "صادر / مدين", c: "border-destructive/40 bg-destructive/10 text-destructive" },
-          { t: "إذن معلق", e: "Pending Voucher", d: "سلفة مؤقتة — لم تُسوَّ", c: "border-warning/40 bg-warning/10 text-warning" },
-        ].map((x) => (
-          <div key={x.t} className={`rounded-lg border p-4 text-center ${x.c}`}>
-            <div className="font-bold">{x.t}</div>
-            <div className="text-xs opacity-80">{x.e}</div>
-            <div className="text-xs opacity-80">{x.d}</div>
-          </div>
-        ))}
-      </div>
-
     </div>
   );
 }
