@@ -38,9 +38,6 @@ export default function TreasuryDailyBoard() {
   const [allCurrencies, setAllCurrencies] = useState(false);
   const [activeView, setActiveView] = useState("overview");
   const statementRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (activeView === "statement" && !allCurrencies) statementRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
-  }, [activeView, allCurrencies, cur]);
   const qc = useQueryClient();
   const [repayTarget, setRepayTarget] = useState<Row | null>(null);
   const [repayAmount, setRepayAmount] = useState(0);
@@ -98,6 +95,9 @@ export default function TreasuryDailyBoard() {
   }, [vouchers, poolAccounts, pool]);
   const [cur, setCur] = useState<string | null>(null);
   const currency = cur && currencies.includes(cur) ? cur : currencies[0];
+  useEffect(() => {
+    if (activeView === "statement" && !allCurrencies) statementRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [activeView, allCurrencies, cur]);
 
   const day = computeRange(vouchers, currency, from, to, initialBalance(currency));
   const inRange = (v: Row) => v.voucher_date >= from && v.voucher_date <= to;
