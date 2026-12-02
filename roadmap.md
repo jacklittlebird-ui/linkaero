@@ -26,3 +26,5 @@
 
 - [x] Rebuild treasury overview with financial cards, real-data charts and internal balance-equation tab; authenticated desktop/mobile, period controls, account selection, Excel download and Meeza voucher navigation verified without new financial records.
 - [x] Arabic interface displays fully right-to-left: direction provider, tabs/menus/dialogs/tables flip with the language, charts mirror their axes; verified in Arabic and English on desktop and phone.
+
+- [x] Open Treasury accounts on the Treasury overview and display the shared welcome banner with name, date and live clock; authenticated root redirect, reload, desktop/mobile layout and two landing-rule tests verified.

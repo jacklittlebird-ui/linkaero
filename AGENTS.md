@@ -20,3 +20,5 @@
 - Treasury charts consume the same projected pool movements and currency-scoped summaries as statements; this keeps visual analytics consistent without combining currencies or changing ledger logic.
 - Treasury dashboard all-currency balances remain separate per currency, and currency selection opens today's statement; quick-entry URL flags are consumed after cash accounts load to open the existing voucher form once.
 - The Arabic interface renders right-to-left: the app tree wraps Radix `DirectionProvider` with the live i18n direction, shared UI primitives use logical (start/end) utilities, and numeric/chart text stays isolated left-to-right; this keeps tabs, menus, dialogs, tables and charts flipping together with the language.
+
+- Resolve the root landing page from the hydrated active channel, and share the welcome banner between operational home pages; this avoids a main-dashboard flash for Treasury and keeps greeting, clock and background selection consistent.

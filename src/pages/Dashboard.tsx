@@ -1,50 +1,23 @@
-import { Landmark } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Plane, DollarSign, Activity, Calendar, MapPin, Clock, ShieldCheck, Building2,
   FileText, Eye, Receipt, CreditCard, Shield, Users, AlertTriangle, CheckCircle2,
   XCircle, TrendingUp, BarChart3, FileBarChart2, Calculator, ArrowRight, Zap,
   PlaneTakeoff, PlaneLanding, Bell, FileCheck2, Wallet, Truck, Briefcase, Globe2,
-  ImageIcon, Check,
 } from "lucide-react";
 import OperationsDashboard from "./OperationsDashboard";
 import AccountantDashboard from "./AccountantDashboard";
 import { useAuth } from "@/contexts/AuthContext";
-import { useChannel, CHANNEL_LABELS, type Channel } from "@/contexts/ChannelContext";
+import { useChannel, type Channel } from "@/contexts/ChannelContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import {
   StatTile, TrendCard, ProgressRow, Section, ActivityItem, last7DaysCounts, relTime,
 } from "@/components/dashboard/DashboardPrimitives";
-import welcomeBgSky from "@/assets/welcome-bg-sky.jpg";
-import welcomeBgMisty from "@/assets/welcome-bg-misty.jpg";
-import welcomeBgForest from "@/assets/welcome-bg-forest.jpg";
-import welcomeBgMountains from "@/assets/welcome-bg-mountains.jpg";
-
-type WelcomeBgKey = "sky" | "misty" | "forest" | "mountains";
-const WELCOME_BACKGROUNDS: { key: WelcomeBgKey; label: string; src: string }[] = [
-  { key: "sky", label: "Sky", src: welcomeBgSky },
-  { key: "misty", label: "Misty", src: welcomeBgMisty },
-  { key: "forest", label: "Forest", src: welcomeBgForest },
-  { key: "mountains", label: "Mountains", src: welcomeBgMountains },
-];
-const WELCOME_BG_STORAGE_KEY = "oneops.welcomeBgChoice";
-
-const CHANNEL_ICONS: Record<Channel, React.ReactNode> = {
-  treasury: <Landmark size={16} />,
-  clearance: <ShieldCheck size={20} />,
-  station: <Building2 size={20} />,
-  contracts: <FileText size={20} />,
-  operations: <Eye size={20} />,
-  receivables: <Receipt size={20} />,
-  payables: <CreditCard size={20} />,
-  general_accounts: <Calculator size={20} />,
-  admin: <Shield size={20} />,
-};
+import WelcomeBanner from "@/components/dashboard/WelcomeBanner";
+import { channelHomePath } from "@/lib/channelHome";
 
 /* ============================================================
    QUICK ACTION BUTTON
@@ -611,142 +584,13 @@ function ChannelDashboardContent({ channel }: { channel: Channel }) {
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth();
-  const { activeChannel } = useChannel();
-  const today = new Date();
-  const greeting = today.getHours() < 12 ? "Good Morning" : today.getHours() < 17 ? "Good Afternoon" : "Good Evening";
-
-  const { data: profile } = useQuery({
-    queryKey: ["dash_profile", user?.id],
-    queryFn: async () => {
-      if (!user) return null;
-      const { data } = await supabase.from("profiles").select("full_name, station").eq("user_id", user.id).maybeSingle();
-      return data;
-    },
-    enabled: !!user,
-  });
-
-  const displayName = profile?.full_name?.split(" ")[0] || "there";
-
-  // Persisted welcome-card background choice (defaults to "sky").
-  const [bgKey, setBgKey] = useState<WelcomeBgKey>(() => {
-    if (typeof window === "undefined") return "sky";
-    const saved = window.localStorage.getItem(WELCOME_BG_STORAGE_KEY) as WelcomeBgKey | null;
-    return saved && WELCOME_BACKGROUNDS.some((b) => b.key === saved) ? saved : "sky";
-  });
-  const activeBg = WELCOME_BACKGROUNDS.find((b) => b.key === bgKey) ?? WELCOME_BACKGROUNDS[0];
-
-  // Preload the active welcome background as early as possible (before <img>
-  // mounts) so the browser parallelizes the fetch with React render & queries.
-  useEffect(() => {
-    const id = "welcome-bg-preload";
-    document.getElementById(id)?.remove();
-    const link = document.createElement("link");
-    link.id = id;
-    link.rel = "preload";
-    link.as = "image";
-    link.href = activeBg.src;
-    (link as HTMLLinkElement & { fetchPriority?: string }).fetchPriority = "high";
-    document.head.appendChild(link);
-  }, [activeBg.src]);
-
-  const handleBgChange = (key: WelcomeBgKey) => {
-    setBgKey(key);
-    try { window.localStorage.setItem(WELCOME_BG_STORAGE_KEY, key); } catch { /* ignore */ }
-  };
-
+  const { activeChannel, loading } = useChannel();
+  if (loading) return null;
+  const homePath = channelHomePath(activeChannel);
+  if (homePath !== "/") return <Navigate to={homePath} replace />;
   return (
     <div className="space-y-5">
-      <div className="relative overflow-hidden rounded-xl p-4 md:p-6 text-foreground border isolate">
-        {/* Real <img> instead of CSS background so the browser can prioritize
-            it (fetchpriority=high) and decode async without blocking paint. */}
-        <img
-          key={activeBg.src}
-          src={activeBg.src}
-          alt=""
-          aria-hidden="true"
-          fetchPriority="high"
-          decoding="async"
-          width={1600}
-          height={427}
-          className="absolute inset-0 -z-10 h-full w-full object-cover transition-opacity duration-300"
-        />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-background/85 via-background/60 to-background/30" />
-        <div className="relative z-10">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl md:text-2xl font-bold">{greeting}, {displayName} 👋</h1>
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Change welcome background"
-                  className="ml-auto inline-flex items-center gap-1.5 text-xs bg-background/70 backdrop-blur hover:bg-background/90 px-2.5 py-1.5 rounded-full font-medium border transition-colors"
-                >
-                  <ImageIcon size={12} />
-                  <span className="hidden sm:inline">Background</span>
-                </button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-64 p-2">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold px-2 pt-1 pb-2">
-                  Welcome background
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {WELCOME_BACKGROUNDS.map((bg) => {
-                    const selected = bg.key === bgKey;
-                    return (
-                      <button
-                        key={bg.key}
-                        type="button"
-                        onClick={() => handleBgChange(bg.key)}
-                        className={`relative overflow-hidden rounded-md border-2 aspect-[16/9] group transition-all ${
-                          selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/50"
-                        }`}
-                        aria-pressed={selected}
-                      >
-                        <img
-                          src={bg.src}
-                          alt={bg.label}
-                          loading="lazy"
-                          decoding="async"
-                          className="absolute inset-0 h-full w-full object-cover"
-                        />
-                        <span className="absolute inset-x-0 bottom-0 bg-background/80 backdrop-blur-sm text-[10px] font-semibold py-0.5 text-center">
-                          {bg.label}
-                        </span>
-                        {selected && (
-                          <span className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-0.5">
-                            <Check size={10} />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </PopoverContent>
-            </Popover>
-            <span className="flex items-center gap-1.5 text-xs bg-background/70 backdrop-blur px-3 py-1.5 rounded-full font-semibold border">
-              {CHANNEL_ICONS[activeChannel]}
-              {CHANNEL_LABELS[activeChannel]}
-            </span>
-          </div>
-          <p className="text-muted-foreground text-xs md:text-sm mt-1 flex items-center gap-2">
-            <Calendar size={14} />
-            {today.toLocaleDateString("en-GB", { weekday: "short", year: "numeric", month: "short", day: "numeric" })}
-          </p>
-          <div className="flex flex-wrap items-center gap-2 md:gap-4 mt-3">
-            <div className="flex items-center gap-1.5 text-xs bg-background/70 backdrop-blur px-2.5 py-1 rounded-full border">
-              <MapPin size={12} /> {profile?.station || "CAI"}
-            </div>
-            <div className="flex items-center gap-1.5 text-xs bg-background/70 backdrop-blur px-2.5 py-1 rounded-full border">
-              <Clock size={12} /> {today.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
-            </div>
-            <div className="flex items-center gap-1.5 text-xs bg-success/20 text-success-foreground px-2.5 py-1 rounded-full border border-success/30">
-              <Activity size={12} /> Online
-            </div>
-          </div>
-        </div>
-      </div>
-
+      <WelcomeBanner />
       <ChannelDashboardContent channel={activeChannel} />
     </div>
   );
