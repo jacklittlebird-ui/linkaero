@@ -1,5 +1,5 @@
-export function positiveTreasuryBalances<T extends { final: number }>(balances: T[]): T[] {
-  return balances.filter((balance) => balance.final > 0);
+export function nonZeroTreasuryBalances<T extends { final: number }>(balances: T[]): T[] {
+  return balances.filter((balance) => balance.final !== 0);
 }
 
 export function dailyTreasuryTransactions<T extends { currency: string; voucher_date: string }>(

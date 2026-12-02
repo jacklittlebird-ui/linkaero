@@ -19,7 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { CalendarButton } from "@/components/ui/date-input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { dailyTreasuryTransactions, positiveTreasuryBalances } from "@/lib/treasuryDashboard";
+import { dailyTreasuryTransactions, nonZeroTreasuryBalances } from "@/lib/treasuryDashboard";
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const toDMY = (iso: string) => iso.split("-").reverse().join("/");
@@ -156,7 +156,7 @@ export default function TreasuryDailyBoard() {
   const selectCurrency = (c: string) => {
     setCur(c); setAllCurrencies(false); selectPeriod("today"); setActiveView("statement");
   };
-  const positiveBalances = positiveTreasuryBalances(poolSummaries.find((item) => item.pool === pool)?.values ?? []);
+  const nonZeroBalances = nonZeroTreasuryBalances(poolSummaries.find((item) => item.pool === pool)?.values ?? []);
   const quickEntries = [
     { tab: "receipt", label: "إذن استلام", icon: ArrowDownLeft },
     { tab: "general", label: "إذن صرف", icon: ArrowUpRight },
@@ -192,8 +192,8 @@ export default function TreasuryDailyBoard() {
           <div className="w-full min-w-0">
             <div className="mb-4 flex items-center justify-between gap-2"><span className="text-base font-bold">{item.name}</span><span className={`rounded-md p-2 ${item.pool === "cash" ? "bg-success/10 text-success" : item.pool === "meeza" ? "bg-primary/10 text-primary" : "bg-warning/10 text-warning"}`}><item.icon className="h-5 w-5" /></span></div>
             {item.pool === "cash" ? <div className="space-y-2">
-              {isLoading ? <Skeleton className="h-8 w-28" /> : positiveTreasuryBalances(item.values).map((value) => <div key={value.currency} className="flex flex-wrap items-baseline justify-between gap-3"><strong className="break-all text-2xl tabular-nums" dir="ltr">{fmt(value.final)}</strong><span className="text-sm text-muted-foreground" dir="ltr">{value.currency}</span></div>)}
-              {!isLoading && !positiveTreasuryBalances(item.values).length && <span className="text-sm font-normal text-muted-foreground">لا توجد أرصدة إيجابية</span>}
+              {isLoading ? <Skeleton className="h-8 w-28" /> : nonZeroTreasuryBalances(item.values).map((value) => <div key={value.currency} className="flex flex-wrap items-baseline justify-between gap-3"><strong className="break-all text-2xl tabular-nums" dir="ltr">{fmt(value.final)}</strong><span className="text-sm text-muted-foreground" dir="ltr">{value.currency}</span></div>)}
+              {!isLoading && !nonZeroTreasuryBalances(item.values).length && <span className="text-sm font-normal text-muted-foreground">لا توجد أرصدة غير صفرية</span>}
             </div> : <div className="flex flex-wrap items-baseline justify-between gap-3"><strong className="break-all text-3xl tabular-nums" dir="ltr">{isLoading ? "…" : fmt(item.values.find((value) => value.currency === currency)?.final ?? 0)}</strong><span className="text-sm text-muted-foreground">{currency}</span></div>}
             <div className="mt-3 text-xs font-normal text-muted-foreground">{toDMY(to)}</div>
           </div>
@@ -203,7 +203,7 @@ export default function TreasuryDailyBoard() {
         {quickEntries.map((entry) => <Button key={entry.tab} asChild variant="outline" size="sm"><Link to={`/accounting/treasury-vouchers?tab=${entry.tab}&create=1`}><entry.icon className="me-1 h-4 w-4" />{entry.label}</Link></Button>)}
       </nav>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"><h2 className="text-lg font-bold">{poolName}</h2><div className="flex flex-wrap items-center gap-2"><span className="text-sm text-muted-foreground">العملة</span>{pool === "cash" && <Button size="sm" variant={allCurrencies ? "default" : "outline"} onClick={() => setAllCurrencies(true)}>جميع العملات</Button>}{currencies.map((c) => <Button key={c} size="sm" variant={!allCurrencies && c === currency ? "default" : "outline"} onClick={() => selectCurrency(c)}>{c}</Button>)}</div></div>
-      {allCurrencies ? <section className="space-y-4"><Heading>الأرصدة الإيجابية — جميع العملات</Heading><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{positiveBalances.map((balance) => <Button key={balance.currency} variant="outline" onClick={() => selectCurrency(balance.currency)} className="h-auto min-h-24 justify-between gap-3 whitespace-normal bg-card p-4"><span dir="ltr">{balance.currency}</span><strong className="break-all text-2xl tabular-nums" dir="ltr">{fmt(balance.final)}</strong></Button>)}</div>{!isLoading && !positiveBalances.length && <p className="py-6 text-center text-muted-foreground">لا توجد أرصدة إيجابية</p>}{isLoading && <Skeleton className="h-24 w-full" />}</section> : <>
+      {allCurrencies ? <section className="space-y-4"><Heading>أرصدة جميع العملات</Heading><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{nonZeroBalances.map((balance) => <Button key={balance.currency} variant="outline" onClick={() => selectCurrency(balance.currency)} className="h-auto min-h-24 justify-between gap-3 whitespace-normal bg-card p-4"><span dir="ltr">{balance.currency}</span><strong className="break-all text-2xl tabular-nums" dir="ltr">{fmt(balance.final)}</strong></Button>)}</div>{!isLoading && !nonZeroBalances.length && <p className="py-6 text-center text-muted-foreground">لا توجد أرصدة غير صفرية</p>}{isLoading && <Skeleton className="h-24 w-full" />}</section> : <>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: "إجمالي الوارد", amount: day.receipts, icon: ArrowDownLeft, color: "text-success", bg: "bg-success/10" },
@@ -220,7 +220,7 @@ export default function TreasuryDailyBoard() {
           <TreasuryCharts incoming={ins} outgoing={outs} from={from} to={to} currency={currency} balances={poolSummaries.map((item) => ({ name: item.pool === "cash" ? "النقدية" : item.pool === "meeza" ? "ميزة" : "الشيكات", balance: item.values.find((v) => v.currency === currency)?.final ?? 0 }))} />
           <div className="border-t pt-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-bold">أحدث الحركات</h2><Button variant="ghost" size="sm" asChild><Link to="/accounting/treasury-vouchers">سندات الخزينة</Link></Button></div>
           <div className="overflow-x-auto"><table className="w-full min-w-[540px] text-sm"><thead className="bg-muted/50"><tr>{["التاريخ", "السند", "البيان", "وارد", "منصرف"].map((h) => <th className="p-3 text-right font-medium text-muted-foreground" key={h}>{h}</th>)}</tr></thead><tbody>{stRows.slice(-6).reverse().map((r, i) => <tr key={i} className="border-b"><td className="whitespace-nowrap p-3">{r.date}</td><td className="whitespace-nowrap p-3">{r.no}</td><td className="max-w-xs break-words p-3">{r.desc}</td><td className="p-3 font-semibold text-success">{r.inAmt ? fmt(r.inAmt) : "—"}</td><td className="p-3 font-semibold text-rose">{r.outAmt ? fmt(r.outAmt) : "—"}</td></tr>)}{!stRows.length && <tr><td colSpan={5} className="py-8 text-center text-muted-foreground">{isLoading ? "جارٍ تحميل الحركات…" : "لا توجد حركات في هذه الفترة"}</td></tr>}</tbody></table></div></div>
-          <section className="border-t pt-5"><h2 className="mb-4 font-bold">أرصدة جميع العملات</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{(pool === "cash" ? positiveBalances.map((balance) => balance.currency) : currencies).map((c) => { const balance = computeRange(vouchers, c, from, to, initialBalance(c)); return <Button key={c} variant="outline" onClick={() => selectCurrency(c)} className="h-auto min-h-20 flex-col items-start gap-2 bg-card p-3"><span className="text-xs text-muted-foreground">{c}</span><strong className="max-w-full break-all text-lg tabular-nums" dir="ltr">{fmt(balance.final)}</strong></Button>; })}</div></section>
+          <section className="border-t pt-5"><h2 className="mb-4 font-bold">أرصدة جميع العملات</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{(pool === "cash" ? nonZeroBalances.map((balance) => balance.currency) : currencies).map((c) => { const balance = computeRange(vouchers, c, from, to, initialBalance(c)); return <Button key={c} variant="outline" onClick={() => selectCurrency(c)} className="h-auto min-h-20 flex-col items-start gap-2 bg-card p-3"><span className="text-xs text-muted-foreground">{c}</span><strong className="max-w-full break-all text-lg tabular-nums" dir="ltr">{fmt(balance.final)}</strong></Button>; })}</div></section>
         </TabsContent>
         <TabsContent value="equation" className="space-y-6 pt-5">
           <Heading>معادلة الرصيد لكل عملة — {poolName}</Heading>
