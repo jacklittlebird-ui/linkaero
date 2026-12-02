@@ -232,6 +232,20 @@
       "when": 1796197186610,
       "tag": "0032_treasury_operational_balance_view",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796197468128,
+      "tag": "0033_treasury_instrument_currency_comparison",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796197772955,
+      "tag": "0034_collection_cheques_preserve_unpaid_invoice",
+      "breakpoints": true
     }
   ]
 }

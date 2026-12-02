@@ -1,0 +1,2 @@
+DO $$ DECLARE d text; BEGIN SELECT pg_get_functiondef('public.treasury_voucher_mark_invoice_paid()'::regprocedure) INTO d;
+ d:=replace(d,'IF NEW.status IN (''approved'',''posted'') AND NOT NEW.on_account THEN','IF NEW.status IN (''approved'',''posted'') AND NOT NEW.on_account AND NOT EXISTS (SELECT 1 FROM public.cash_accounts WHERE id=NEW.cash_account_id AND treasury_kind=''collection_cheques'') THEN'); EXECUTE d; END $$;

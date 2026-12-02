@@ -84,6 +84,18 @@ describe("separate treasury instruments", () => {
     expect(computeDay(projectTreasuryPool([voucher], accounts, "cash"), "EGP", "2025-06-11").final).toBe(0);
     expect(computeDay(projectTreasuryPool([voucher], accounts, "meeza"), "EGP", "2025-06-11").final).toBe(0);
   });
+  it("editing Meeza funding updates both pools without a ledger posting", () => {
+    const cashReceipt = v({ amount: 1000, cash_account_id: "cash", status: "draft" });
+    const funding = v({ voucher_type: "payment", amount: 120, cash_account_id: "cash", status: "draft", lines: [{ account_id: "card-gl", amount: 120 }] });
+    expect(computeDay(projectTreasuryPool([cashReceipt, funding], accounts, "cash"), "EGP", "2025-06-11").final).toBe(880);
+    expect(computeDay(projectTreasuryPool([cashReceipt, funding], accounts, "meeza"), "EGP", "2025-06-11").final).toBe(120);
+  });
+  it("cancelling a collection receipt removes only its separate balance", () => {
+    const receipt = v({ amount: 70, cash_account_id: "cheques", status: "void" });
+    const cashReceipt = v({ amount: 1000, cash_account_id: "cash" });
+    expect(computeDay(projectTreasuryPool([cashReceipt, receipt], accounts, "cash"), "EGP", "2025-06-11").final).toBe(1000);
+    expect(computeDay(projectTreasuryPool([cashReceipt, receipt], accounts, "collection_cheques"), "EGP", "2025-06-11").final).toBe(0);
+  });
 });
 
 import { computeRange } from "./treasuryBalance";

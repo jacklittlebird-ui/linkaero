@@ -134,7 +134,7 @@ export default function TreasuryDailyBoard() {
   );
 
   return (
-    <div dir="rtl" className="space-y-6">
+    <div dir="rtl" className="w-[calc(100cqw-3rem)] max-md:w-full min-w-0 space-y-6">
       <TreasuryNotices />
       <Heading>الأرصدة التشغيلية</Heading>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -143,7 +143,7 @@ export default function TreasuryDailyBoard() {
           const movements = projectTreasuryPool(allVouchers, poolAccounts, p);
           return <Button key={p} variant={pool === p ? "default" : "outline"} className="h-auto flex-col items-start gap-2 whitespace-normal p-4" onClick={() => { setPool(p); setCur(null); }}>
             <span>{label}</span>
-            {Array.from(new Set(["EGP", ...poolAccounts.filter((a) => a.treasury_kind === p).map((a) => a.currency), ...movements.map((v) => v.currency)])).map((c) => <span key={c} className="text-sm">{c}: {fmt(computeRange(movements, c, from, to, initialBalance(c, p)).final)}</span>)}
+            {Array.from(new Set(["EGP", ...poolAccounts.filter((a) => a.treasury_kind === p).map((a) => a.currency), ...movements.map((v) => v.currency)])).filter((c) => c === "EGP" || computeRange(movements, c, from, to, initialBalance(c, p)).final !== 0).map((c) => <span key={c} className="text-sm">{c}: {fmt(computeRange(movements, c, from, to, initialBalance(c, p)).final)}</span>)}
           </Button>;
         })}
       </div>

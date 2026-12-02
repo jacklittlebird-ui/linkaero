@@ -783,7 +783,7 @@ export default function TreasuryVouchersPage() {
         // custody vouchers are never posted — they are settled instead
         return v.payment_subtype === "pending_custody"
           ? []
-          : [{ label: "Post", to: "posted", icon: <FileCheck2 className="h-3 w-3" /> }];
+          : [{ label: "Post", to: "posted", icon: <FileCheck2 className="h-3 w-3" /> }, { label: "Void", to: "void", icon: <Ban className="h-3 w-3" /> }];
       default:
         return [];
     }
@@ -800,6 +800,8 @@ export default function TreasuryVouchersPage() {
       : v.payment_subtype === "pending_custody" || v.payment_subtype === "advance" ? ["#b45309", "#fffbeb"] : ["#dc2626", "#fef2f2"];
     const kind = v.voucher_type === "receipt" ? "Receipt Voucher / سند قبض"
       : `${SUBTYPE_LABEL[(v.payment_subtype ?? "general") as PaymentSubtype]} / سند صرف`;
+    const fixedAccount = cash.find((c) => c.id === v.cash_account_id) ?? banks.find((b) => b.id === v.bank_account_id);
+    const cheque = v as Voucher & { cheque_no?: string; cheque_date?: string; drawn_on_bank?: string };
     w.document.write(`
       <html dir="ltr"><head><title>${v.voucher_no}</title>
       <style>
@@ -824,6 +826,8 @@ export default function TreasuryVouchersPage() {
       <div class="kind">${kind}</div>
       <div class="no">${v.voucher_no}</div>
       <table>
+        <tr><th>حساب الخزينة / Fixed account</th><td>${fixedAccount?.account_name ?? "—"}</td></tr>
+        ${cheque.cheque_no ? `<tr><th>رقم الشيك / Cheque number</th><td>${cheque.cheque_no}</td></tr><tr><th>تاريخ الشيك / Cheque date</th><td>${cheque.cheque_date ?? "—"}</td></tr><tr><th>البنك المسحوب عليه / Drawn on bank</th><td>${cheque.drawn_on_bank ?? "—"}</td></tr>` : ""}
         <tr><th>Journal No / رقم القيد</th><td>${(v as any).je?.entry_no ?? "—"}</td></tr>
         <tr><th>Date / التاريخ</th><td>${format(new Date(v.voucher_date), "dd/MM/yyyy")}</td></tr>
         <tr><th>Party / الطرف</th><td>${v.party_name ?? "—"}</td></tr>
@@ -1130,6 +1134,7 @@ export default function TreasuryVouchersPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Currency</TableHead>
+                    <TableHead>حساب الخزينة</TableHead>
                     <TableHead className="text-right">Receipts</TableHead>
                     <TableHead className="text-right">Payments</TableHead>
                     <TableHead className="text-right">Cash Balance</TableHead>
@@ -1148,6 +1153,7 @@ export default function TreasuryVouchersPage() {
                   ) : balances.map((b, i) => (
                     <TableRow key={i}>
                       <TableCell className="font-medium">{b.currency}</TableCell>
+                      <TableCell>{cash.find((c) => c.id === b.cash_account_id)?.account_name ?? banks.find((a) => a.id === b.bank_account_id)?.account_name ?? "—"}</TableCell>
                       <TableCell className="text-right">{num(b.receipts)}</TableCell>
                       <TableCell className="text-right">{num(b.payments)}</TableCell>
                       <TableCell className="text-right font-semibold">{num(b.cash_balance)}</TableCell>
@@ -1366,7 +1372,7 @@ export default function TreasuryVouchersPage() {
                   <Label htmlFor="tv-flight-date">تاريخ الرحلة (DD/MM/YYYY)</Label>
                   <div className="flex gap-1"><Input id="tv-flight-date" value={form.flight_date} maxLength={10} inputMode="numeric"
                     onChange={(e) => setForm({ ...form, flight_date: maskDMY(e.target.value) })} />
-                  <CalendarButton value={/^\d{2}\/\d{2}\/\d{4}$/.test(form.flight_date || "") ? form.flight_date!.split("/").reverse().join("-") : null}
+                  <CalendarButton value={/^\d{2}\/\d{2}\/\d{4}$/.test(form.flight_date || "") ? form.flight_date.split("/").reverse().join("-") : null}
                     onPick={(iso) => setForm((f) => ({ ...f, flight_date: iso.split("-").reverse().join("/") }))} />
                   </div>
                 </div>
