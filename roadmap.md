@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Display positive cash balances for all currencies and add an all-currencies view without combining monetary totals.
+- [ ] Add quick entry buttons for receipt, payment, cost, custody, advance, Meeza and cheque vouchers.
+- [ ] Show today's transactions directly when a currency is selected; verify desktop/mobile and voucher entry navigation.
 - [x] Show saved treasury movements immediately, propagate edits/voids and notify cashiers; authenticated two-window updates verified.
 - [x] Add separate Meeza balance, treasury funding and general-expense payments; funding, edits, spending and voids verified.
 - [x] Add separate collection-cheque balance and receipt/payment forms with customer/invoice linkage; saved linked cheque verified.

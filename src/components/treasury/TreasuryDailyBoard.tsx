@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { CalendarButton } from "@/components/ui/date-input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { dailyTreasuryTransactions, positiveTreasuryBalances } from "@/lib/treasuryDashboard";
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const toDMY = (iso: string) => iso.split("-").reverse().join("/");
@@ -34,6 +35,12 @@ export default function TreasuryDailyBoard() {
   const { session } = useAuth();
   useTreasuryChanges();
   const [pool, setPool] = useState<TreasuryPool>("cash");
+  const [allCurrencies, setAllCurrencies] = useState(false);
+  const [activeView, setActiveView] = useState("overview");
+  const statementRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (activeView === "statement" && !allCurrencies) statementRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [activeView, allCurrencies, cur]);
   const qc = useQueryClient();
   const [repayTarget, setRepayTarget] = useState<Row | null>(null);
   const [repayAmount, setRepayAmount] = useState(0);
@@ -94,8 +101,9 @@ export default function TreasuryDailyBoard() {
 
   const day = computeRange(vouchers, currency, from, to, initialBalance(currency));
   const inRange = (v: Row) => v.voucher_date >= from && v.voucher_date <= to;
-  const ins = vouchers.filter((v) => v.currency === currency && inRange(v) && v.voucher_type === "receipt" && isOperationalVoucher(v));
-  const outs = vouchers.filter((v) => v.currency === currency && inRange(v) && v.voucher_type !== "receipt" && !isPending(v) && isOperationalVoucher(v));
+  const periodMovements = from === to ? dailyTreasuryTransactions(vouchers, currency, to) : vouchers.filter((v) => v.currency === currency && inRange(v));
+  const ins = periodMovements.filter((v) => v.voucher_type === "receipt" && isOperationalVoucher(v));
+  const outs = periodMovements.filter((v) => v.voucher_type !== "receipt" && !isPending(v) && isOperationalVoucher(v));
   const pendings = vouchers.filter((v) => v.currency === currency && isCustody(v) && v.voucher_date <= date);
   const advances = vouchers.filter((v) => v.currency === currency && isAdvance(v) && v.voucher_date <= date);
   const active = pendings.filter((v) => v.status !== "settled");
@@ -145,6 +153,21 @@ export default function TreasuryDailyBoard() {
     const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     setFromText(toDMY(iso(begin))); setToText(toDMY(iso(end)));
   };
+  const selectCurrency = (c: string) => {
+    setCur(c); setAllCurrencies(false); selectPeriod("today"); setActiveView("statement");
+  };
+  const positiveBalances = positiveTreasuryBalances(poolSummaries.find((item) => item.pool === pool)?.values ?? []);
+  const quickEntries = [
+    { tab: "receipt", label: "إذن استلام", icon: ArrowDownLeft },
+    { tab: "general", label: "إذن صرف", icon: ArrowUpRight },
+    { tab: "cost", label: "صرف تكاليف", icon: Receipt },
+    { tab: "pending_custody", label: "صرف عهدة", icon: Wallet },
+    { tab: "advance", label: "صرف سلفة", icon: Clock3 },
+    { tab: "general&fund=meeza", label: "تمويل كارت ميزة", icon: Plus },
+    { tab: "meeza", label: "صرف كارت ميزة", icon: CreditCard },
+    { tab: "collection_receipt", label: "استلام شيكات", icon: ArrowDownLeft },
+    { tab: "collection_payment", label: "صرف شيكات", icon: ArrowUpRight },
+  ];
 
   return (
     <div dir="rtl" className="w-[calc(100cqw-3rem)] max-md:w-full min-w-0 space-y-6">
@@ -165,21 +188,22 @@ export default function TreasuryDailyBoard() {
       </div>
       {(error || accountsError) && <p role="alert" className="text-destructive">تعذر تحميل أرصدة الخزينة؛ أعد المحاولة.</p>}
       <div className="grid gap-4 md:grid-cols-3">
-        {poolSummaries.map((item) => <Button key={item.pool} variant="outline" onClick={() => { setPool(item.pool); setCur(null); }} className={`h-auto min-h-[154px] items-stretch whitespace-normal bg-card p-5 text-start shadow-none ${pool === item.pool ? "border-primary ring-1 ring-primary/20" : "border-border"}`}>
+        {poolSummaries.map((item) => <Button key={item.pool} variant="outline" onClick={() => { setPool(item.pool); setCur(null); setAllCurrencies(false); }} className={`h-auto min-h-[154px] items-stretch whitespace-normal bg-card p-5 text-start shadow-none ${pool === item.pool ? "border-primary ring-1 ring-primary/20" : "border-border"}`}>
           <div className="w-full min-w-0">
             <div className="mb-4 flex items-center justify-between gap-2"><span className="text-base font-bold">{item.name}</span><span className={`rounded-md p-2 ${item.pool === "cash" ? "bg-success/10 text-success" : item.pool === "meeza" ? "bg-primary/10 text-primary" : "bg-warning/10 text-warning"}`}><item.icon className="h-5 w-5" /></span></div>
-            <div className="flex flex-wrap items-baseline justify-between gap-3"><strong className="break-all text-3xl tabular-nums" dir="ltr">{isLoading ? "…" : fmt(item.values.find((value) => value.currency === currency)?.final ?? 0)}</strong><span className="text-sm text-muted-foreground">{currency}</span></div>
+            {item.pool === "cash" ? <div className="space-y-2">
+              {isLoading ? <Skeleton className="h-8 w-28" /> : positiveTreasuryBalances(item.values).map((value) => <div key={value.currency} className="flex flex-wrap items-baseline justify-between gap-3"><strong className="break-all text-2xl tabular-nums" dir="ltr">{fmt(value.final)}</strong><span className="text-sm text-muted-foreground" dir="ltr">{value.currency}</span></div>)}
+              {!isLoading && !positiveTreasuryBalances(item.values).length && <span className="text-sm font-normal text-muted-foreground">لا توجد أرصدة إيجابية</span>}
+            </div> : <div className="flex flex-wrap items-baseline justify-between gap-3"><strong className="break-all text-3xl tabular-nums" dir="ltr">{isLoading ? "…" : fmt(item.values.find((value) => value.currency === currency)?.final ?? 0)}</strong><span className="text-sm text-muted-foreground">{currency}</span></div>}
             <div className="mt-3 text-xs font-normal text-muted-foreground">{toDMY(to)}</div>
           </div>
         </Button>)}
       </div>
-      <nav className="flex flex-wrap gap-2" aria-label="تسجيل حركات ميزة والشيكات">
-        <Button asChild variant="outline" size="sm"><Link to="/accounting/treasury-vouchers?tab=general&fund=meeza"><Plus className="me-1 h-4 w-4" />تمويل كارت ميزة</Link></Button>
-        <Button asChild variant="outline" size="sm"><Link to="/accounting/treasury-vouchers?tab=meeza"><CreditCard className="me-1 h-4 w-4" />سند صرف كارت ميزة</Link></Button>
-        <Button asChild variant="outline" size="sm"><Link to="/accounting/treasury-vouchers?tab=collection_receipt"><ArrowDownLeft className="me-1 h-4 w-4" />سند استلام شيكات</Link></Button>
-        <Button asChild variant="outline" size="sm"><Link to="/accounting/treasury-vouchers?tab=collection_payment"><ArrowUpRight className="me-1 h-4 w-4" />سند صرف شيكات</Link></Button>
+      <nav className="flex flex-wrap gap-2" aria-label="أذونات الخزينة السريعة">
+        {quickEntries.map((entry) => <Button key={entry.tab} asChild variant="outline" size="sm"><Link to={`/accounting/treasury-vouchers?tab=${entry.tab}&create=1`}><entry.icon className="me-1 h-4 w-4" />{entry.label}</Link></Button>)}
       </nav>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"><h2 className="text-lg font-bold">{poolName}</h2><div className="flex flex-wrap items-center gap-2"><span className="text-sm text-muted-foreground">العملة</span>{currencies.map((c) => <Button key={c} size="sm" variant={c === currency ? "default" : "outline"} onClick={() => setCur(c)}>{c}</Button>)}</div></div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"><h2 className="text-lg font-bold">{poolName}</h2><div className="flex flex-wrap items-center gap-2"><span className="text-sm text-muted-foreground">العملة</span>{pool === "cash" && <Button size="sm" variant={allCurrencies ? "default" : "outline"} onClick={() => setAllCurrencies(true)}>جميع العملات</Button>}{currencies.map((c) => <Button key={c} size="sm" variant={!allCurrencies && c === currency ? "default" : "outline"} onClick={() => selectCurrency(c)}>{c}</Button>)}</div></div>
+      {allCurrencies ? <section className="space-y-4"><Heading>الأرصدة الإيجابية — جميع العملات</Heading><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{positiveBalances.map((balance) => <Button key={balance.currency} variant="outline" onClick={() => selectCurrency(balance.currency)} className="h-auto min-h-24 justify-between gap-3 whitespace-normal bg-card p-4"><span dir="ltr">{balance.currency}</span><strong className="break-all text-2xl tabular-nums" dir="ltr">{fmt(balance.final)}</strong></Button>)}</div>{!isLoading && !positiveBalances.length && <p className="py-6 text-center text-muted-foreground">لا توجد أرصدة إيجابية</p>}{isLoading && <Skeleton className="h-24 w-full" />}</section> : <>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: "إجمالي الوارد", amount: day.receipts, icon: ArrowDownLeft, color: "text-success", bg: "bg-success/10" },
@@ -188,7 +212,7 @@ export default function TreasuryDailyBoard() {
           { label: "المعلقات والسلف", amount: day.pending + day.advances, icon: Clock3, color: "text-warning", bg: "bg-warning/10" },
         ].map((metric) => <Card key={metric.label} className="shadow-none"><CardContent className="p-4"><div className="flex items-center justify-between gap-2"><span className="text-sm text-muted-foreground">{metric.label}</span><metric.icon className={`h-4 w-4 ${metric.color}`} /></div><div className="mt-3 flex flex-wrap items-baseline gap-2">{isLoading ? <Skeleton className="h-8 w-28" /> : <strong className="break-all text-2xl tabular-nums" dir="ltr">{fmt(metric.amount)}</strong>}<span className="text-xs text-muted-foreground">{currency}</span></div></CardContent></Card>)}
       </div>
-      <Tabs defaultValue="overview" className="min-w-0">
+      <Tabs value={activeView} onValueChange={setActiveView} className="min-w-0">
         <div className="overflow-x-auto border-b"><TabsList className="h-auto min-w-max justify-start gap-1 rounded-none bg-transparent p-0">
           {[["overview", "التحليلات"], ["equation", "معادلة الرصيد"], ["statement", "كشف الحركة"], ["taccount", "T-Account"], ["settlements", "العهد والسلف"]].map(([value, title]) => <TabsTrigger key={value} value={value} data-no-translate={value === "taccount" ? "true" : undefined} className="rounded-none border-b-2 border-transparent px-4 py-3 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">{title}</TabsTrigger>)}
         </TabsList></div>
@@ -196,7 +220,7 @@ export default function TreasuryDailyBoard() {
           <TreasuryCharts incoming={ins} outgoing={outs} from={from} to={to} currency={currency} balances={poolSummaries.map((item) => ({ name: item.pool === "cash" ? "النقدية" : item.pool === "meeza" ? "ميزة" : "الشيكات", balance: item.values.find((v) => v.currency === currency)?.final ?? 0 }))} />
           <div className="border-t pt-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-bold">أحدث الحركات</h2><Button variant="ghost" size="sm" asChild><Link to="/accounting/treasury-vouchers">سندات الخزينة</Link></Button></div>
           <div className="overflow-x-auto"><table className="w-full min-w-[540px] text-sm"><thead className="bg-muted/50"><tr>{["التاريخ", "السند", "البيان", "وارد", "منصرف"].map((h) => <th className="p-3 text-right font-medium text-muted-foreground" key={h}>{h}</th>)}</tr></thead><tbody>{stRows.slice(-6).reverse().map((r, i) => <tr key={i} className="border-b"><td className="whitespace-nowrap p-3">{r.date}</td><td className="whitespace-nowrap p-3">{r.no}</td><td className="max-w-xs break-words p-3">{r.desc}</td><td className="p-3 font-semibold text-success">{r.inAmt ? fmt(r.inAmt) : "—"}</td><td className="p-3 font-semibold text-rose">{r.outAmt ? fmt(r.outAmt) : "—"}</td></tr>)}{!stRows.length && <tr><td colSpan={5} className="py-8 text-center text-muted-foreground">{isLoading ? "جارٍ تحميل الحركات…" : "لا توجد حركات في هذه الفترة"}</td></tr>}</tbody></table></div></div>
-          <section className="border-t pt-5"><h2 className="mb-4 font-bold">أرصدة جميع العملات</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{currencies.map((c) => { const balance = computeRange(vouchers, c, from, to, initialBalance(c)); return <Button key={c} variant="outline" onClick={() => setCur(c)} className="h-auto min-h-20 flex-col items-start gap-2 bg-card p-3"><span className="text-xs text-muted-foreground">{c}</span><strong className="max-w-full break-all text-lg tabular-nums" dir="ltr">{fmt(balance.final)}</strong></Button>; })}</div></section>
+          <section className="border-t pt-5"><h2 className="mb-4 font-bold">أرصدة جميع العملات</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{(pool === "cash" ? positiveBalances.map((balance) => balance.currency) : currencies).map((c) => { const balance = computeRange(vouchers, c, from, to, initialBalance(c)); return <Button key={c} variant="outline" onClick={() => selectCurrency(c)} className="h-auto min-h-20 flex-col items-start gap-2 bg-card p-3"><span className="text-xs text-muted-foreground">{c}</span><strong className="max-w-full break-all text-lg tabular-nums" dir="ltr">{fmt(balance.final)}</strong></Button>; })}</div></section>
         </TabsContent>
         <TabsContent value="equation" className="space-y-6 pt-5">
           <Heading>معادلة الرصيد لكل عملة — {poolName}</Heading>
@@ -233,8 +257,8 @@ export default function TreasuryDailyBoard() {
       </Card>
 
         </TabsContent>
-        <TabsContent value="statement" className="space-y-4 pt-5">
-      <Heading>كشف الحركة {period}</Heading>
+        <TabsContent ref={statementRef} value="statement" className="space-y-4 pt-5 scroll-mt-20">
+      <Heading>{from === today && to === today ? `المعاملات اليومية — ${poolName} — ${currency} — ${toDMY(today)}` : `كشف الحركة ${period}`}</Heading>
       <Card className="overflow-x-auto">
         <CardContent className="p-0">
           <table className="w-full min-w-[640px] text-sm">
@@ -249,7 +273,7 @@ export default function TreasuryDailyBoard() {
                   <td className="p-2">{fmt(r.bal)}</td>
                 </tr>
               ))}
-              {stRows.length === 0 && <tr className="border-t"><td colSpan={6} className="p-3 text-center text-muted-foreground">لا توجد حركات في هذه الفترة</td></tr>}
+              {stRows.length === 0 && <tr className="border-t"><td colSpan={6} className="p-3 text-center text-muted-foreground">{from === today && to === today ? "لا توجد معاملات لهذه العملة اليوم" : "لا توجد حركات في هذه الفترة"}</td></tr>}
             </tbody>
           </table>
         </CardContent>
@@ -295,6 +319,7 @@ export default function TreasuryDailyBoard() {
       </div>
         </TabsContent>
       </Tabs>
+      </>}
       <Dialog open={!!repayTarget} onOpenChange={(open) => { if (!open) setRepayTarget(null); }}>
         <DialogContent dir="rtl"><DialogHeader><DialogTitle>تسوية سلفة — {repayTarget?.voucher_no}</DialogTitle></DialogHeader>
           <p>{repayTarget?.party_name} — المتبقي: {repayTarget ? fmt(advanceRemaining(repayTarget)) : ""} {repayTarget?.currency}</p>

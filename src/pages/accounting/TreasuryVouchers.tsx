@@ -17,7 +17,7 @@
 //   • Balance: opening + receipts − payments = cash balance
 //              − outstanding custody − outstanding advances = final available.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -864,7 +864,11 @@ export default function TreasuryVouchersPage() {
     const subtype: PaymentSubtype | null =
       tab === "receipt" || tab === "collection_receipt" || tab === "balances" || tab === "fx" ? null
         : mode !== "cash" ? "general" : (tab as PaymentSubtype);
-    setSearchParams((params) => treasuryTabParams(params, tab === "balances" || tab === "fx" ? "receipt" : tab));
+    setSearchParams((params) => {
+      const next = treasuryTabParams(params, tab === "balances" || tab === "fx" ? "receipt" : tab);
+      next.delete("create");
+      return next;
+    }, { replace: searchParams.get("create") === "1" });
     setEditing(null);
     const account = cash.find((c) => c.treasury_kind === mode);
     const next = { ...emptyForm(subtype), instrument_mode: mode, cash_account_id: mode === "cash" ? "" : account?.id ?? "", currency: account?.currency ?? "EGP" };
@@ -881,6 +885,11 @@ export default function TreasuryVouchersPage() {
     setDialogOpen(true);
   };
 
+  useEffect(() => {
+    if (searchParams.get("create") === "1" && user && !cashLoading && !cashLoadError) openCreate(activeTab);
+    // The URL flag is consumed by openCreate; wait for configured cash accounts before opening instrument forms.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, user, cashLoading, cashLoadError]);
 
   const openEdit = (v: Voucher) => {
     const base = emptyForm(v.payment_subtype);
