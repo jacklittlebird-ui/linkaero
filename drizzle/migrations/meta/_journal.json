@@ -211,6 +211,27 @@
       "when": 1794926845286,
       "tag": "0029_treasury_internal_read_access",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796197003897,
+      "tag": "0030_treasury_operational_instruments_and_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796197163841,
+      "tag": "0031_treasury_draft_journal_sync_and_instrument_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796197186610,
+      "tag": "0032_treasury_operational_balance_view",
+      "breakpoints": true
     }
   ]
 }

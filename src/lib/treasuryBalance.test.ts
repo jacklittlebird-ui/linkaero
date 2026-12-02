@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeDay, TVoucher, isCustody, advanceRemaining, costCentresComplete } from "./treasuryBalance";
+import { computeDay, TVoucher, isCustody, advanceRemaining, costCentresComplete, projectTreasuryPool } from "./treasuryBalance";
 
 const v = (p: Partial<TVoucher>): TVoucher => ({
   voucher_type: "receipt", payment_subtype: null, status: "posted",
@@ -7,6 +7,24 @@ const v = (p: Partial<TVoucher>): TVoucher => ({
 });
 
 describe("treasury balance equation", () => {
+  it("includes saved receipts before approval or posting", () => {
+    expect(computeDay([v({ amount: 500, status: "draft" })], "EGP", "2025-06-11").final).toBe(500);
+  });
+  it("includes saved payments before approval or posting", () => {
+    expect(computeDay([v({ amount: 500, status: "draft" }), v({ amount: 120, voucher_type: "payment", payment_subtype: "general", status: "pending_approval" })], "EGP", "2025-06-11").final).toBe(380);
+  });
+  it("recomputes the balance after editing a saved payment", () => {
+    const receipt = v({ amount: 500, status: "draft" });
+    const payment = v({ amount: 120, voucher_type: "payment", payment_subtype: "general", status: "draft" });
+    expect(computeDay([receipt, payment], "EGP", "2025-06-11").final).toBe(380);
+    expect(computeDay([receipt, { ...payment, amount: 200 }], "EGP", "2025-06-11").final).toBe(300);
+  });
+  it("removes cancelled payments from operational balances", () => {
+    expect(computeDay([v({ amount: 500 }), v({ amount: 120, voucher_type: "payment", status: "void" })], "EGP", "2025-06-11").final).toBe(500);
+  });
+  it("keeps pending draft custody out of available cash", () => {
+    expect(computeDay([v({ amount: 500 }), v({ amount: 120, voucher_type: "pending", status: "draft" })], "EGP", "2025-06-11").final).toBe(380);
+  });
   it("keeps advances outside custody totals", () => {
     const advance = v({ voucher_type: "payment", payment_subtype: "advance", amount: 4000, recovered_amount: 1000 });
     const r = computeDay([v({ amount: 10000 }), v({ voucher_type: "pending", amount: 2000 }), advance], "EGP", "2025-06-11");
@@ -37,6 +55,34 @@ describe("treasury balance equation", () => {
   it("settled pending vouchers drop out of pending", () => {
     const r = computeDay([v({ voucher_type: "pending", status: "settled", amount: 500 })], "EGP", "2025-06-11");
     expect(r.pending).toBe(0);
+  });
+});
+
+describe("separate treasury instruments", () => {
+  const accounts = [
+    { id: "cash", gl_account_id: "cash-gl", treasury_kind: "cash", currency: "EGP", opening_balance: 0 },
+    { id: "card", gl_account_id: "card-gl", treasury_kind: "meeza", currency: "EGP", opening_balance: 0 },
+    { id: "cheques", gl_account_id: "cheques-gl", treasury_kind: "collection_cheques", currency: "EGP", opening_balance: 0 },
+  ];
+  it("funds Meeza from cash exactly once with separate balances", () => {
+    const vouchers = [v({ amount: 1000, cash_account_id: "cash", status: "draft" }), v({ voucher_type: "payment", payment_subtype: "general", amount: 300, cash_account_id: "cash", lines: [{ account_id: "card-gl", amount: 300 }], status: "draft" })];
+    expect(computeDay(projectTreasuryPool(vouchers, accounts, "cash"), "EGP", "2025-06-11").final).toBe(700);
+    expect(computeDay(projectTreasuryPool(vouchers, accounts, "meeza"), "EGP", "2025-06-11").final).toBe(300);
+  });
+  it("Meeza spending reduces only Meeza, not cash", () => {
+    const vouchers = [v({ amount: 1000, cash_account_id: "cash" }), v({ voucher_type: "payment", amount: 100, cash_account_id: "card", payment_subtype: "general" })];
+    expect(computeDay(projectTreasuryPool(vouchers, accounts, "cash"), "EGP", "2025-06-11").final).toBe(1000);
+    expect(computeDay(projectTreasuryPool(vouchers, accounts, "meeza"), "EGP", "2025-06-11").final).toBe(-100);
+  });
+  it("collection cheque receipts and payments never inflate cash", () => {
+    const vouchers = [v({ amount: 800, cash_account_id: "cheques", status: "draft" }), v({ voucher_type: "payment", payment_subtype: "general", amount: 250, cash_account_id: "cheques", status: "draft" })];
+    expect(computeDay(projectTreasuryPool(vouchers, accounts, "cash"), "EGP", "2025-06-11").final).toBe(0);
+    expect(computeDay(projectTreasuryPool(vouchers, accounts, "collection_cheques"), "EGP", "2025-06-11").final).toBe(550);
+  });
+  it("voiding funding restores cash and removes Meeza funding", () => {
+    const voucher = v({ voucher_type: "payment", amount: 300, cash_account_id: "cash", status: "void", lines: [{ account_id: "card-gl", amount: 300 }] });
+    expect(computeDay(projectTreasuryPool([voucher], accounts, "cash"), "EGP", "2025-06-11").final).toBe(0);
+    expect(computeDay(projectTreasuryPool([voucher], accounts, "meeza"), "EGP", "2025-06-11").final).toBe(0);
   });
 });
 

@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Info, Printer, FileSpreadsheet, FileText } from "lucide-react";
 import { exportTreasuryWorkbook } from "@/lib/exportExcel";
 import { printRtlReport } from "@/lib/printTable";
-import { computeRange, isPending, isAdvance, isCustody, advanceRemaining, TVoucher } from "@/lib/treasuryBalance";
+import { computeRange, isPending, isAdvance, isCustody, advanceRemaining, isOperationalVoucher, projectTreasuryPool, type TreasuryPool, TVoucher } from "@/lib/treasuryBalance";
+import { useTreasuryChanges } from "@/hooks/useTreasuryChanges";
+import TreasuryNotices from "./TreasuryNotices";
 import { useAuth } from "@/contexts/AuthContext";
 import { CalendarButton } from "@/components/ui/date-input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -27,6 +29,8 @@ const Heading = ({ children }: { children: React.ReactNode }) => (
 
 export default function TreasuryDailyBoard() {
   const { session } = useAuth();
+  useTreasuryChanges();
+  const [pool, setPool] = useState<TreasuryPool>("cash");
   const qc = useQueryClient();
   const [repayTarget, setRepayTarget] = useState<Row | null>(null);
   const [repayAmount, setRepayAmount] = useState(0);
@@ -51,14 +55,14 @@ export default function TreasuryDailyBoard() {
   const date = to;
   const mask = (raw: string) => { const d = raw.replace(/\D/g, "").slice(0, 8); return [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)].filter(Boolean).join("/"); };
 
-  const { data: vouchers = [], isLoading, error } = useQuery({
+  const { data: allVouchers = [], isLoading, error } = useQuery({
     queryKey: ["treasury_vouchers_board"],
     enabled: !!session,
     queryFn: async () => {
       const result: Row[] = [];
       for (let offset = 0; ; offset += 1000) {
       const { data, error } = await supabase.from("treasury_vouchers")
-        .select("id,voucher_no,voucher_type,payment_subtype,status,currency,amount,voucher_date,description,party_name,settled_amount,recovered_amount,repayment_plan")
+        .select("id,voucher_no,voucher_type,payment_subtype,status,currency,amount,voucher_date,description,party_name,settled_amount,recovered_amount,repayment_plan,cash_account_id,bank_account_id,lines")
         .neq("status", "void").order("voucher_date").order("id").range(offset, offset + 999);
       if (error) throw error;
       result.push(...(data ?? []) as unknown as Row[]);
@@ -67,18 +71,28 @@ export default function TreasuryDailyBoard() {
       return result;
     },
   });
+  const { data: poolAccounts = [], error: accountsError } = useQuery({
+    queryKey: ["treasury_pool_accounts"], enabled: !!session,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("cash_accounts").select("id,gl_account_id,treasury_kind,currency,opening_balance");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const vouchers = useMemo(() => projectTreasuryPool(allVouchers, poolAccounts, pool), [allVouchers, poolAccounts, pool]);
+  const initialBalance = (c: string, p: TreasuryPool = pool) => poolAccounts.filter((a) => a.treasury_kind === p && a.currency === c).reduce((s, a) => s + Number(a.opening_balance), 0);
 
   const currencies = useMemo(() => {
-    const s = Array.from(new Set(vouchers.map((v) => v.currency)));
+    const s = Array.from(new Set([...vouchers.map((v) => v.currency), ...poolAccounts.filter((a) => a.treasury_kind === pool).map((a) => a.currency)]));
     return s.length ? s.sort((a, b) => (a === "EGP" ? -1 : b === "EGP" ? 1 : a.localeCompare(b))) : ["EGP"];
-  }, [vouchers]);
+  }, [vouchers, poolAccounts, pool]);
   const [cur, setCur] = useState<string | null>(null);
   const currency = cur ?? currencies[0];
 
-  const day = computeRange(vouchers, currency, from, to);
+  const day = computeRange(vouchers, currency, from, to, initialBalance(currency));
   const inRange = (v: Row) => v.voucher_date >= from && v.voucher_date <= to;
-  const ins = vouchers.filter((v) => v.currency === currency && inRange(v) && v.voucher_type === "receipt" && ["approved", "posted", "settled"].includes(v.status));
-  const outs = vouchers.filter((v) => v.currency === currency && inRange(v) && v.voucher_type !== "receipt" && !isPending(v) && ["approved", "posted", "settled"].includes(v.status));
+  const ins = vouchers.filter((v) => v.currency === currency && inRange(v) && v.voucher_type === "receipt" && isOperationalVoucher(v));
+  const outs = vouchers.filter((v) => v.currency === currency && inRange(v) && v.voucher_type !== "receipt" && !isPending(v) && isOperationalVoucher(v));
   const pendings = vouchers.filter((v) => v.currency === currency && isCustody(v) && v.voucher_date <= date);
   const advances = vouchers.filter((v) => v.currency === currency && isAdvance(v) && v.voucher_date <= date);
   const active = pendings.filter((v) => v.status !== "settled");
@@ -96,7 +110,8 @@ export default function TreasuryDailyBoard() {
     run += isIn ? amt : -amt;
     return { date: toDMY(v.voucher_date), no: v.voucher_no, desc: bayan(v), inAmt: isIn ? amt : 0, outAmt: isIn ? 0 : amt, bal: run };
   });
-  const period = `من ${toDMY(from)} إلى ${toDMY(to)} — ${currency}`;
+  const poolName = pool === "meeza" ? "كارت ميزة" : pool === "collection_cheques" ? "شيكات تحت التحصيل" : "الخزينة النقدية";
+  const period = `${poolName} — من ${toDMY(from)} إلى ${toDMY(to)} — ${currency}`;
   const summary: [string, string][] = [["رصيد أول المدة", fmt(day.opening)], ["إجمالي وارد", fmt(day.receipts)], ["إجمالي منصرف", fmt(day.payments)], ["رصيد كاش", fmt(day.cash)], ["معلقات", fmt(day.pending)], ["السلف", fmt(day.advances)], ["الرصيد النهائي", fmt(day.final)]];
   const head = ["التاريخ", "رقم الإذن", "البيان", "وارد", "منصرف", "الرصيد"];
   const doPrint = () => printRtlReport({ title: "كشف حركة الخزينة", subtitle: period, summary, head,
@@ -120,6 +135,24 @@ export default function TreasuryDailyBoard() {
 
   return (
     <div dir="rtl" className="space-y-6">
+      <TreasuryNotices />
+      <Heading>الأرصدة التشغيلية</Heading>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {(["cash", "meeza", "collection_cheques"] as TreasuryPool[]).map((p) => {
+          const label = p === "cash" ? "الخزينة النقدية" : p === "meeza" ? "كارت ميزة" : "شيكات تحت التحصيل";
+          const movements = projectTreasuryPool(allVouchers, poolAccounts, p);
+          return <Button key={p} variant={pool === p ? "default" : "outline"} className="h-auto flex-col items-start gap-2 whitespace-normal p-4" onClick={() => { setPool(p); setCur(null); }}>
+            <span>{label}</span>
+            {Array.from(new Set(["EGP", ...poolAccounts.filter((a) => a.treasury_kind === p).map((a) => a.currency), ...movements.map((v) => v.currency)])).map((c) => <span key={c} className="text-sm">{c}: {fmt(computeRange(movements, c, from, to, initialBalance(c, p)).final)}</span>)}
+          </Button>;
+        })}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline"><Link to="/accounting/treasury-vouchers?tab=general&fund=meeza">تمويل كارت ميزة من الخزينة</Link></Button>
+        <Button asChild variant="outline"><Link to="/accounting/treasury-vouchers?tab=meeza">سند صرف كارت ميزة</Link></Button>
+        <Button asChild variant="outline"><Link to="/accounting/treasury-vouchers?tab=collection_receipt">سند استلام شيكات</Link></Button>
+        <Button asChild variant="outline"><Link to="/accounting/treasury-vouchers?tab=collection_payment">سند صرف شيكات</Link></Button>
+      </div>
       <div className="flex flex-wrap items-end gap-4">
         <div>
           <Label htmlFor="tb-from">من تاريخ (DD/MM/YYYY)</Label>
@@ -144,15 +177,15 @@ export default function TreasuryDailyBoard() {
         <Button variant="outline" size="sm" onClick={doPrint} disabled={isLoading || !!error}><FileText className="ms-1 h-4 w-4" />تصدير PDF</Button>
         <Button variant="outline" size="sm" onClick={doExcel} disabled={isLoading || !!error}><FileSpreadsheet className="ms-1 h-4 w-4" />تصدير Excel</Button>
       </div>
-      {error && <p role="alert" className="text-destructive">تعذر تحميل كشف حركة الخزينة؛ أعد المحاولة.</p>}
+      {(error || accountsError) && <p role="alert" className="text-destructive">تعذر تحميل كشف حركة الخزينة؛ أعد المحاولة.</p>}
       <p className="text-xs text-muted-foreground">تصدير PDF يفتح نافذة الطباعة — اختر «حفظ بصيغة PDF».</p>
 
       <Heading>أرصدة جميع العملات حتى {toDMY(to)}</Heading>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {currencies.map((c) => {
-          const r = computeRange(vouchers, c, from, to);
+          const r = computeRange(vouchers, c, from, to, initialBalance(c));
           return (
-            <button key={c} type="button" onClick={() => setCur(c)} className={`rounded-xl border p-4 text-right transition ${c === currency ? "border-primary bg-primary/5 ring-2 ring-primary/30" : "bg-card hover:bg-muted/50"}`}>
+            <Button key={c} type="button" variant="outline" onClick={() => setCur(c)} className={`h-auto block rounded-lg border p-4 text-right transition ${c === currency ? "border-primary bg-primary/5 ring-2 ring-primary/30" : "bg-card hover:bg-muted/50"}`}>
               <div className="flex items-center justify-between"><span className="text-lg font-bold">{c}</span><span className="text-xs text-muted-foreground">الرصيد الفعلي</span></div>
               <div className="mt-1 text-2xl font-bold text-primary">{fmt(r.final)}</div>
               <div className="mt-2 grid grid-cols-3 gap-1 text-xs">
@@ -160,7 +193,7 @@ export default function TreasuryDailyBoard() {
                 <div><div className="text-muted-foreground">منصرف</div><div className="font-bold text-destructive">{fmt(r.payments)}</div></div>
                 <div><div className="text-muted-foreground">معلقات/سلف</div><div className="font-bold text-warning">{fmt(r.pending + r.advances)}</div></div>
               </div>
-            </button>
+            </Button>
           );
         })}
         {currencies.length === 0 && <p className="text-sm text-muted-foreground">لا توجد أرصدة بعد</p>}
@@ -180,7 +213,7 @@ export default function TreasuryDailyBoard() {
         <Info className="h-4 w-4" /> شيكات تحت التحصيل = رصيد منفصل تماماً — لا يدخل في معادلة الكاش أبداً
       </div>
 
-      <Heading>الكشف — T-Account (لكل عملة كشف مستقل)</Heading>
+      <Heading>{poolName} — T-Account ({currency})</Heading>
       <Card className="overflow-hidden">
         <CardContent className="p-0">
           <div className="grid grid-cols-2 text-sm font-bold">

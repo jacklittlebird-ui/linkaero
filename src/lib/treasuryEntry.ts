@@ -5,7 +5,7 @@ export interface SearchableTreasuryAccount {
   name_ar: string | null;
 }
 
-const TREASURY_TABS = ["receipt", "general", "pending_custody", "advance", "cost", "balances", "fx"] as const;
+const TREASURY_TABS = ["receipt", "general", "pending_custody", "advance", "cost", "meeza", "collection_receipt", "collection_payment", "balances", "fx"] as const;
 export type TreasuryTab = typeof TREASURY_TABS[number];
 
 export function treasuryTabFromParams(params: URLSearchParams): TreasuryTab {

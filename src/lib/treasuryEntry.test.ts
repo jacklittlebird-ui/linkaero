@@ -6,6 +6,9 @@ const accounts = [
   { id: "bank", code: "1201220001", name: "CIB", name_ar: "البنك التجارى الدولى" },
 ];
 describe("treasury entry rules", () => {
+  it("preserves independent instrument tabs in portal links", () => {
+    for (const tab of ["meeza", "collection_receipt", "collection_payment"]) expect(treasuryTabFromParams(new URLSearchParams(`tab=${tab}`))).toBe(tab);
+  });
   it("resolves receipt and payment navigation from the current URL", () => {
     expect(treasuryTabFromParams(new URLSearchParams("tab=general"))).toBe("general");
     expect(treasuryTabFromParams(new URLSearchParams("tab=receipt"))).toBe("receipt");

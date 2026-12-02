@@ -52,7 +52,9 @@ import { DateInput, CalendarButton } from "@/components/ui/date-input";
 import linkAeroLogo from "@/assets/linkaero-logo.png";
 import { ChevronsUpDown, Check, Pencil, Trash2 } from "lucide-react";
 import { filterTreasuryAccounts, selectTreasuryRate, treasuryTabFromParams, treasuryTabParams, type TreasuryTab } from "@/lib/treasuryEntry";
-import { costCentresComplete } from "@/lib/treasuryBalance";
+import { costCentresComplete, isOperationalVoucher, type TreasuryPool } from "@/lib/treasuryBalance";
+import { useTreasuryChanges } from "@/hooks/useTreasuryChanges";
+import TreasuryNotices from "@/components/treasury/TreasuryNotices";
 
 type VoucherType = "receipt" | "payment" | "pending";
 type PaymentSubtype = "general" | "pending_custody" | "advance" | "cost";
@@ -159,11 +161,15 @@ const parseDMY = (s: string): string | null => {
   const m = s?.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 };
-interface AccountRow { id: string; account_name: string; currency: string; }
-interface GlAccount { id: string; code: string; name: string; name_ar: string | null; }
+interface AccountRow { id: string; account_name: string; currency: string; treasury_kind?: string; gl_account_id?: string | null; }
+interface GlAccount { id: string; code: string; name: string; name_ar: string | null; account_type?: string; }
 
 const emptyForm = (subtype: PaymentSubtype | null) => ({
   payment_subtype: subtype,
+  instrument_mode: "cash" as TreasuryPool,
+  cheque_no: "",
+  cheque_date: "",
+  drawn_on_bank: "",
   voucher_date: format(new Date(), "yyyy-MM-dd"),
   description: "",
   reference: "",
@@ -210,6 +216,7 @@ const RECEIPT_KINDS = [
   { value: "other", label: "إيرادات / مقبوضات أخرى / Other" },
 ];
 const PAYMENT_KINDS = [
+  { value: "meeza_funding", label: "تمويل كارت ميزة من الخزينة" },
   { value: "supplier", label: "سداد لمورد / Supplier payment" },
   { value: "expense", label: "مصروف عام / General expense" },
   { value: "cash_in_transit", label: "صرف شيك لتمويل الخزينة (نقدية بالطريق) / Cheque to cash in transit" },
@@ -340,6 +347,7 @@ function AccountPicker({
 }
 
 export default function TreasuryVouchersPage() {
+  useTreasuryChanges();
   const qc = useQueryClient();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -487,7 +495,7 @@ export default function TreasuryVouchersPage() {
       const accounts: GlAccount[] = [];
       for (let offset = 0; ; offset += 1000) {
         const { data, error } = await supabase.from("chart_of_accounts")
-          .select("id,code,name,name_ar").eq("is_group", false).order("code").range(offset, offset + 999);
+          .select("id,code,name,name_ar,account_type").eq("is_group", false).order("code").range(offset, offset + 999);
         if (error) throw error;
         accounts.push(...(data ?? []) as GlAccount[]);
         if (!data || data.length < 1000) break;
@@ -513,7 +521,7 @@ export default function TreasuryVouchersPage() {
     queryKey: ["cash_accounts_min"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("cash_accounts").select("id,account_name,currency").order("account_name");
+        .from("cash_accounts").select("id,account_name,currency,treasury_kind,gl_account_id").order("account_name");
       if (error) throw error;
       return (data ?? []) as AccountRow[];
     },
@@ -540,29 +548,36 @@ export default function TreasuryVouchersPage() {
   });
 
   const setKind = (kind: string) => {
-    const transit = glAccounts.find((a) => a.code === CASH_IN_TRANSIT_CODE);
+    const transit = kind === "meeza_funding"
+      ? glAccounts.find((a) => a.id === cash.find((c) => c.treasury_kind === "meeza")?.gl_account_id)
+      : glAccounts.find((a) => a.code === CASH_IN_TRANSIT_CODE);
     setForm((f) => ({
       ...f, movement_kind: kind, invoice_id: "", vendor_invoice_id: "", on_account: false,
-      account_id: kind === "cash_in_transit" && transit ? transit.id : f.account_id,
-      lines: kind === "cash_in_transit" && transit
+      account_id: ["cash_in_transit", "meeza_funding"].includes(kind) && transit ? transit.id : f.account_id,
+      lines: ["cash_in_transit", "meeza_funding"].includes(kind) && transit
         ? [{ ...((f.lines ?? [])[0] ?? { amount: 0, description: "" }), account_id: transit.id }, ...(f.lines ?? []).slice(1)]
         : (f.lines ?? []),
       party_type: kind === "customer" ? "Customer" : kind === "supplier" ? "Supplier" : f.party_type,
     }));
   };
 
-  const matchesTab = (v: Voucher, tab: TabKey) =>
-    tab === "receipt" ? v.voucher_type === "receipt" : v.payment_subtype === tab;
+  const matchesTab = (v: Voucher, tab: TabKey) => {
+    const kind = cash.find((c) => c.id === v.cash_account_id)?.treasury_kind ?? "cash";
+    if (tab === "meeza") return kind === "meeza";
+    if (tab === "collection_receipt") return kind === "collection_cheques" && v.voucher_type === "receipt";
+    if (tab === "collection_payment") return kind === "collection_cheques" && v.voucher_type === "payment";
+    return kind === "cash" && (tab === "receipt" ? v.voucher_type === "receipt" : v.payment_subtype === tab);
+  };
 
   const filtered = useMemo(
     () => vouchers.filter((v) => matchesTab(v, activeTab) && (statusFilter === "all" || v.status === statusFilter)),
-    [vouchers, activeTab, statusFilter],
+    [vouchers, activeTab, statusFilter, cash],
   );
 
   const kpis = useMemo(() => {
     const list = vouchers.filter((v) => matchesTab(v, activeTab));
     const amount = list
-      .filter((v) => ["approved", "posted", "settled"].includes(v.status))
+      .filter(isOperationalVoucher)
       .reduce((s, v) => s + Number(v.base_amount || 0), 0);
     const outstandingCustody = vouchers
       .filter((v) => v.payment_subtype === "pending_custody" && !["settled", "void"].includes(v.status))
@@ -577,7 +592,7 @@ export default function TreasuryVouchersPage() {
       outstandingCustody,
       outstandingAdvances,
     };
-  }, [vouchers, activeTab]);
+  }, [vouchers, activeTab, cash]);
 
   const create = useMutation({
     mutationFn: async () => {
@@ -585,6 +600,10 @@ export default function TreasuryVouchersPage() {
       if (editing && !EDITABLE_STATUSES.includes(editing.status)) throw new Error("لا يمكن تعديل سند بعد ترحيله");
       if (automaticRate === null) throw new Error(manualActive ? "أدخل سعر الصرف اليدوي" : "لا يوجد سعر موثق من البنك المركزي — فعّل الإدخال اليدوي");
       if (!form.cash_account_id && !form.bank_account_id) throw new Error("اختر الخزينة أو الحساب البنكي");
+      if (form.instrument_mode !== "cash" && cash.find((c) => c.id === form.cash_account_id)?.treasury_kind !== form.instrument_mode)
+        throw new Error("اختر الحساب الثابت الصحيح للسند");
+      if (form.instrument_mode === "collection_cheques" && form.payment_subtype === null && (!form.invoice_id || !form.party_name.trim() || !form.cheque_no.trim() || !form.cheque_date || form.on_account))
+        throw new Error("استلام الشيك يتطلب العميل والفاتورة ورقم الشيك وتاريخه");
       if (!form.amount || form.amount <= 0) throw new Error("المبلغ يجب أن يكون أكبر من صفر");
       if (form.payment_subtype === "cost" && !costCentresComplete(form)) throw new Error("سند التكلفة يتطلب العميل / شركة الطيران، المحطة، نوع الخدمة، والمورد");
       if ((form.lines ?? []).length === 0 || (form.lines ?? []).some((l) => !l.account_id))
@@ -626,6 +645,9 @@ export default function TreasuryVouchersPage() {
         party_name: form.party_name || null,
         bank_account_id: form.bank_account_id || null,
         cash_account_id: form.cash_account_id || null,
+        cheque_no: form.cheque_no.trim() || null,
+        cheque_date: form.cheque_date || null,
+        drawn_on_bank: form.drawn_on_bank.trim() || null,
         company_id: form.company_id || null,
         station_id: form.station_id || null,
         airline_id: form.airline_id || null,
@@ -834,11 +856,23 @@ export default function TreasuryVouchersPage() {
   };
 
   const openCreate = (tab: TabKey) => {
+    const mode: TreasuryPool = tab === "meeza" ? "meeza" : tab.startsWith("collection_") ? "collection_cheques" : "cash";
     const subtype: PaymentSubtype | null =
-      tab === "receipt" || tab === "balances" || tab === "fx" ? null : (tab as PaymentSubtype);
+      tab === "receipt" || tab === "collection_receipt" || tab === "balances" || tab === "fx" ? null
+        : mode !== "cash" ? "general" : (tab as PaymentSubtype);
     setSearchParams((params) => treasuryTabParams(params, tab === "balances" || tab === "fx" ? "receipt" : tab));
     setEditing(null);
-    setForm(emptyForm(subtype));
+    const account = cash.find((c) => c.treasury_kind === mode);
+    const next = { ...emptyForm(subtype), instrument_mode: mode, cash_account_id: mode === "cash" ? "" : account?.id ?? "", currency: account?.currency ?? "EGP" };
+    if (mode === "meeza") next.movement_kind = "expense";
+    if (mode === "collection_cheques") next.movement_kind = subtype === null ? "customer" : "other";
+    if (mode === "cash" && tab === "general" && searchParams.get("fund") === "meeza") {
+      const card = cash.find((c) => c.treasury_kind === "meeza");
+      next.movement_kind = "meeza_funding";
+      next.lines = [{ account_id: card?.gl_account_id ?? "", amount: 0, description: "تمويل كارت ميزة" }];
+      next.account_id = card?.gl_account_id ?? "";
+    }
+    setForm(next);
     setNumberRequest((request) => request + 1);
     setDialogOpen(true);
   };
@@ -852,6 +886,7 @@ export default function TreasuryVouchersPage() {
       if (val !== undefined && val !== null) next[k] = val;
     }
     next.manual_rate = Number(v.exchange_rate) || 0;
+    next.instrument_mode = cash.find((c) => c.id === v.cash_account_id)?.treasury_kind ?? "cash";
     next.flight_date = v.flight_date ? v.flight_date.split("-").reverse().join("/") : "";
     const saved = (v as any).lines as VoucherLine[] | undefined;
     next.lines = saved && saved.length
@@ -891,6 +926,8 @@ export default function TreasuryVouchersPage() {
   const isAdvance = form.payment_subtype === "advance";
   const isCost = form.payment_subtype === "cost";
   const isGeneral = form.payment_subtype === "general";
+  const isInstrument = form.instrument_mode !== "cash";
+  const fixedLabel = form.instrument_mode === "meeza" ? "كارت ميزة" : form.instrument_mode === "collection_cheques" ? "شيكات تحت التحصيل" : "الخزينة";
 
   const TAB_META: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     { key: "receipt", label: "Receipts", icon: <ArrowDownCircle className="h-4 w-4" /> },
@@ -898,12 +935,16 @@ export default function TreasuryVouchersPage() {
     { key: "pending_custody", label: "Pending Custody", icon: <Clock className="h-4 w-4" /> },
     { key: "advance", label: "Advances", icon: <HandCoins className="h-4 w-4" /> },
     { key: "cost", label: "Cost Vouchers", icon: <FileCheck2 className="h-4 w-4" /> },
+    { key: "meeza", label: "سند صرف كارت ميزة", icon: <Wallet className="h-4 w-4" /> },
+    { key: "collection_receipt", label: "استلام شيكات تحت التحصيل", icon: <ArrowDownCircle className="h-4 w-4" /> },
+    { key: "collection_payment", label: "صرف شيكات تحت التحصيل", icon: <ArrowUpCircle className="h-4 w-4" /> },
     { key: "balances", label: "Balances", icon: <Wallet className="h-4 w-4" /> },
     { key: "fx", label: "FX Revaluation", icon: <RefreshCw className="h-4 w-4" /> },
   ];
 
   return (
     <div className="space-y-6 p-6">
+      <TreasuryNotices />
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
@@ -915,6 +956,7 @@ export default function TreasuryVouchersPage() {
         </div>
         {activeTab !== "balances" && activeTab !== "fx" && (
           <div className="flex gap-2 flex-wrap">
+            {(["meeza", "collection_receipt", "collection_payment"] as TabKey[]).includes(activeTab) && <Button onClick={() => openCreate(activeTab)}><Plus className="h-4 w-4 me-2" />سند جديد — {TAB_META.find((t) => t.key === activeTab)?.label}</Button>}
             <Button variant="outline" onClick={exportRows}>
               <Download className="h-4 w-4 mr-2" /> Export
             </Button>
@@ -934,7 +976,7 @@ export default function TreasuryVouchersPage() {
       <div className="grid gap-4 md:grid-cols-5">
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Vouchers in tab</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-bold">{kpis.total}</div></CardContent></Card>
-        <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Approved+ (EGP)</CardTitle></CardHeader>
+        <Card><CardHeader className="pb-2"><CardTitle className="text-sm">الحركات المسجلة (EGP)</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-bold">{num(kpis.amount)}</div></CardContent></Card>
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Pending action</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-bold">{kpis.pending}</div></CardContent></Card>
@@ -1199,7 +1241,7 @@ export default function TreasuryVouchersPage() {
           <DialogHeader className={`-mx-6 -mt-6 rounded-t-lg border-b px-6 py-4 ${form.payment_subtype === null ? "bg-success/10 border-success/30" : form.payment_subtype === "pending_custody" || form.payment_subtype === "advance" ? "bg-warning/10 border-warning/30" : "bg-destructive/10 border-destructive/30"}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <DialogTitle className="text-xl">
-                {editing ? "تعديل " : ""}{form.payment_subtype ? SUBTYPE_LABEL_AR[form.payment_subtype] : "سند قبض"}
+                {editing ? "تعديل " : ""}{form.payment_subtype ? SUBTYPE_LABEL_AR[form.payment_subtype] : "سند قبض"}{isInstrument ? ` — ${fixedLabel}` : ""}
               </DialogTitle>
               <Badge variant={form.payment_subtype === null ? "default" : "secondary"} className="text-sm">
                 {editing ? editing.voucher_no : voucherNumber?.voucher_no ?? "…"}
@@ -1209,7 +1251,7 @@ export default function TreasuryVouchersPage() {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="grid grid-cols-2 gap-4 content-start">
             <SectionTitle>البيانات الأساسية</SectionTitle>
-            {form.payment_subtype && (
+            {form.payment_subtype && !isInstrument && (
               <div className="col-span-2">
                 <Label>نوع إيصال الصرف</Label>
                 <Select value={form.payment_subtype}
@@ -1335,7 +1377,7 @@ export default function TreasuryVouchersPage() {
             {(form.payment_subtype === null || isGeneral) && (
               <div className="col-span-2">
                 <Label>{form.payment_subtype === null ? "نوع المقبوضات" : "نوع المدفوعات"}</Label>
-                <Select value={form.movement_kind} onValueChange={setKind}>
+                <Select value={form.movement_kind} disabled={isInstrument} onValueChange={setKind}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {(form.payment_subtype === null ? RECEIPT_KINDS : PAYMENT_KINDS).map((k) => (
@@ -1356,7 +1398,7 @@ export default function TreasuryVouchersPage() {
             {(form.movement_kind === "customer" || form.movement_kind === "supplier") && (form.payment_subtype === null || isGeneral) && (
               <div className="col-span-2 rounded border p-3 space-y-2">
                 <div className="flex items-center gap-2 text-sm">
-                  <Checkbox id="voucher-on-account" checked={form.on_account}
+                  <Checkbox id="voucher-on-account" disabled={form.instrument_mode === "collection_cheques"} checked={form.on_account}
                     onCheckedChange={(checked) => setForm((f) => ({ ...f, on_account: checked === true, invoice_id: "", vendor_invoice_id: "" }))} />
                   <Label htmlFor="voucher-on-account">
                   دفعة تحت الحساب (بدون ربط بفاتورة)
@@ -1421,7 +1463,7 @@ export default function TreasuryVouchersPage() {
             <div className="col-span-2 space-y-3 rounded-lg border p-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold text-navy">
-                  {form.payment_subtype === null ? "البنود الدائنة (الخزينة مدينة)" : "البنود المدينة (الخزينة دائنة)"}
+                  {form.payment_subtype === null ? `البنود الدائنة (${fixedLabel} مدينة)` : `البنود المدينة (${fixedLabel} دائنة)`}
                 </span>
                 <Button type="button" size="sm" variant="outline"
                   onClick={() => setForm((f) => ({ ...f, lines: [...(f.lines ?? []), { account_id: "", amount: 0, description: "" }] }))}>
@@ -1437,7 +1479,7 @@ export default function TreasuryVouchersPage() {
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>}
                   </div>
-                  <AccountPicker accounts={glAccounts} value={l.account_id}
+                  <AccountPicker accounts={form.instrument_mode === "meeza" ? glAccounts.filter((a) => a.account_type === "Expense" && !a.code.startsWith("8")) : glAccounts} value={l.account_id}
                     side={form.payment_subtype === null ? "credit" : "debit"}
                     onChange={(id) => setForm((f) => {
                       const lines = (f.lines ?? []).map((x, j) => j === i ? { ...x, account_id: id } : x);
@@ -1484,9 +1526,15 @@ export default function TreasuryVouchersPage() {
               <Input value={form.party_name} onChange={(e) => setForm({ ...form, party_name: e.target.value })} />
             </div>
             <SectionTitle>الخزينة والمبلغ</SectionTitle>
+            {form.instrument_mode === "collection_cheques" && <>
+              <div><Label>رقم الشيك</Label><Input aria-label="رقم الشيك" value={form.cheque_no} onChange={(e) => setForm({ ...form, cheque_no: e.target.value })} /></div>
+              <div><Label>تاريخ الشيك</Label><DateInput value={form.cheque_date} onChange={(e) => setForm({ ...form, cheque_date: e.target.value })} /></div>
+              <div className="col-span-2"><Label>البنك المسحوب عليه</Label><Input value={form.drawn_on_bank} onChange={(e) => setForm({ ...form, drawn_on_bank: e.target.value })} /></div>
+            </>}
             <div>
               <Label>الحساب البنكي</Label>
               <Select value={form.bank_account_id}
+                disabled={isInstrument || form.movement_kind === "meeza_funding"}
                 onValueChange={(v) => setForm({ ...form, bank_account_id: v, cash_account_id: "", currency: banks.find((b) => b.id === v)?.currency || form.currency })}>
                 <SelectTrigger><SelectValue placeholder="اختر البنك" /></SelectTrigger>
                 <SelectContent>
@@ -1495,13 +1543,13 @@ export default function TreasuryVouchersPage() {
               </Select>
             </div>
             <div>
-              <Label>الخزينة النقدية</Label>
+              <Label>{isInstrument ? `الحساب الثابت — ${fixedLabel}` : "الخزينة النقدية"}</Label>
               <Select value={form.cash_account_id}
                 disabled={cashLoading || cashLoadError || cash.length === 0}
                 onValueChange={(v) => setForm({ ...form, cash_account_id: v, bank_account_id: "", currency: cash.find((c) => c.id === v)?.currency || form.currency })}>
                 <SelectTrigger><SelectValue placeholder="اختر الخزينة" /></SelectTrigger>
                 <SelectContent>
-                  {cash.map((c) => <SelectItem key={c.id} value={c.id}>{c.account_name} ({c.currency})</SelectItem>)}
+                  {cash.filter((c) => (c.treasury_kind ?? "cash") === form.instrument_mode).map((c) => <SelectItem key={c.id} value={c.id}>{c.account_name} ({c.currency})</SelectItem>)}
                 </SelectContent>
               </Select>
               {(cashLoading || cashLoadError || cash.length === 0) && <p className="mt-1 text-sm text-muted-foreground">
