@@ -1,4 +1,8 @@
 # Roadmap
+- [ ] Show saved treasury movements immediately, propagate edits/voids and notify cashiers.
+- [ ] Add separate Meeza balance, treasury funding and general-expense payments.
+- [ ] Add separate collection-cheque balance and receipt/payment forms with customer/invoice linkage.
+- [ ] Verify instrument flows, operational balance rules and change notifications.
 - [x] Synchronize treasury receipt/payment tabs with menu links and browser history; authenticated UI verified opening payments and selecting payment on account without an invoice; no financial voucher saved.
 - [x] Print treasury movement, T-account, custody and separate advance statements together
 - [x] Require all four cost centres on cost vouchers in the form and database
