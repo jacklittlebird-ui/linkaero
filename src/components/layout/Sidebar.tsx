@@ -98,7 +98,7 @@ export default function Sidebar({ onNavigate, collapsed = false }: SidebarProps)
                         }`}
                       >
                         {section.icon}
-                        <span className="flex-1 text-left font-medium text-sm uppercase tracking-wider">
+                        <span className="flex-1 text-start font-medium text-sm uppercase tracking-wider">
                           {tSection(section.label)}
                         </span>
                         {expanded[section.label] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}

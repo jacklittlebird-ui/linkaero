@@ -22,3 +22,4 @@
 - [x] Calendar picker on every date field in accounting/treasury tabs
 
 - [x] Rebuild treasury overview with financial cards, real-data charts and internal balance-equation tab; authenticated desktop/mobile, period controls, account selection, Excel download and Meeza voucher navigation verified without new financial records.
+- [x] Arabic interface displays fully right-to-left: direction provider, tabs/menus/dialogs/tables flip with the language, charts mirror their axes; verified in Arabic and English on desktop and phone.

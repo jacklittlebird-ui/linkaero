@@ -27,7 +27,7 @@ const fromDMY = (s: string) => { const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/
 type Row = TVoucher & { id: string; voucher_no: string; description: string; party_name: string | null; repayment_plan?: string | null };
 
 const Heading = ({ children }: { children: React.ReactNode }) => (
-  <h2 className="border-r-4 border-accent pr-2 text-base font-bold">{children}</h2>
+  <h2 className="border-s-4 border-accent ps-2 text-base font-bold">{children}</h2>
 );
 
 export default function TreasuryDailyBoard() {
@@ -165,7 +165,7 @@ export default function TreasuryDailyBoard() {
       </div>
       {(error || accountsError) && <p role="alert" className="text-destructive">تعذر تحميل أرصدة الخزينة؛ أعد المحاولة.</p>}
       <div className="grid gap-4 md:grid-cols-3">
-        {poolSummaries.map((item) => <Button key={item.pool} variant="outline" onClick={() => { setPool(item.pool); setCur(null); }} className={`h-auto min-h-[154px] items-stretch whitespace-normal bg-card p-5 text-right shadow-none ${pool === item.pool ? "border-primary ring-1 ring-primary/20" : "border-border"}`}>
+        {poolSummaries.map((item) => <Button key={item.pool} variant="outline" onClick={() => { setPool(item.pool); setCur(null); }} className={`h-auto min-h-[154px] items-stretch whitespace-normal bg-card p-5 text-start shadow-none ${pool === item.pool ? "border-primary ring-1 ring-primary/20" : "border-border"}`}>
           <div className="w-full min-w-0">
             <div className="mb-4 flex items-center justify-between gap-2"><span className="text-base font-bold">{item.name}</span><span className={`rounded-md p-2 ${item.pool === "cash" ? "bg-success/10 text-success" : item.pool === "meeza" ? "bg-primary/10 text-primary" : "bg-warning/10 text-warning"}`}><item.icon className="h-5 w-5" /></span></div>
             <div className="flex flex-wrap items-baseline justify-between gap-3"><strong className="break-all text-3xl tabular-nums" dir="ltr">{isLoading ? "…" : fmt(item.values.find((value) => value.currency === currency)?.final ?? 0)}</strong><span className="text-sm text-muted-foreground">{currency}</span></div>

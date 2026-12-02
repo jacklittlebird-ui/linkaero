@@ -1245,7 +1245,7 @@ export default function TreasuryVouchersPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent dir="rtl" className="max-w-6xl max-h-[92vh] overflow-y-auto text-right">
           <DialogHeader className={`-mx-6 -mt-6 rounded-t-lg border-b px-6 py-4 ${form.payment_subtype === null ? "bg-success/10 border-success/30" : form.payment_subtype === "pending_custody" || form.payment_subtype === "advance" ? "bg-warning/10 border-warning/30" : "bg-destructive/10 border-destructive/30"}`}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 pe-10">
               <DialogTitle className="text-xl">
                 {editing ? "تعديل " : ""}{form.payment_subtype ? SUBTYPE_LABEL_AR[form.payment_subtype] : "سند قبض"}{isInstrument ? ` — ${fixedLabel}` : ""}
               </DialogTitle>
