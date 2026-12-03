@@ -831,7 +831,6 @@ export default function TreasuryVouchersPage() {
         <tr><th>حساب الخزينة / Fixed account</th><td>${fixedAccount?.account_name ?? "—"}</td><th>Date / التاريخ</th><td>${format(new Date(v.voucher_date), "dd/MM/yyyy")}</td></tr>
         ${cheque.cheque_no ? `<tr><th>رقم الشيك / Cheque no</th><td>${cheque.cheque_no}</td><th>تاريخ الشيك / Cheque date</th><td>${cheque.cheque_date ?? "—"}</td></tr><tr><th>البنك المسحوب عليه / Drawn on</th><td colspan="3">${cheque.drawn_on_bank ?? "—"}</td></tr>` : ""}
         <tr><th>Party / الطرف</th><td>${v.party_name ?? "—"}</td><th>Journal No / رقم القيد</th><td>${(v as any).je?.entry_no ?? "—"}</td></tr>
-        <tr class="amt"><th>Amount / المبلغ</th><td>${num(v.amount)} ${v.currency}</td><th>EGP / بالجنيه</th><td>${num(v.base_amount)} EGP</td></tr>
         <tr><th>Rate / سعر التحويل</th><td>${v.exchange_rate}</td><th>Status / الحالة</th><td>${STATUS_LABEL[v.status]}</td></tr>
         <tr><th>Description / البيان</th><td colspan="3">${v.description ?? ""}</td></tr>
       </table>
