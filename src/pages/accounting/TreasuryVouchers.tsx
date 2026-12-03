@@ -805,37 +805,37 @@ export default function TreasuryVouchersPage() {
     w.document.write(`
       <html dir="ltr"><head><title>${v.voucher_no}</title>
       <style>
-        body{font-family:Arial,Helvetica,sans-serif;padding:32px;color:#1f2937}
-        h1{font-size:20px;margin:0;color:#1e3a5f}
-        table{width:100%;border-collapse:collapse;margin-bottom:24px;border-radius:8px;overflow:hidden}
-        td,th{border:1px solid #e5e7eb;padding:10px;font-size:13px;text-align:left}
-        th{background:#f8fafc;color:#1e3a5f;width:34%}
-        .sign{display:flex;gap:16px;margin-top:56px}
-        .box{flex:1;border-top:2px solid #1e3a5f;padding-top:8px;text-align:center;font-size:12px;color:#1e3a5f}
-        .head{display:flex;align-items:center;justify-content:space-between;border-bottom:4px solid #1e3a5f;padding-bottom:12px;margin-bottom:20px}
-        .head img{height:70px;object-fit:contain}
-        .kind{text-align:center;font-size:18px;font-weight:bold;margin:8px auto 4px;padding:10px;border:1px solid ${tone[0]};background:${tone[1]};color:${tone[0]};border-radius:8px}
-        .no{text-align:center;color:#1e3a5f;font-weight:bold;margin-bottom:20px}
-        .amt td{background:#1e3a5f;color:#fff;font-weight:bold;font-size:15px}
+        @page{size:A4 portrait;margin:0}
+        html,body{margin:0;padding:0}
+        body{font-family:Arial,Helvetica,sans-serif;color:#111827}
+        .sheet{width:210mm;height:148.5mm;padding:5mm 6mm;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column}
+        h1{font-size:18px;margin:0;color:#1e3a5f}
+        table{width:100%;border-collapse:collapse;margin-bottom:3mm}
+        td,th{border:1px solid #9ca3af;padding:3px 6px;font-size:14px;text-align:left;line-height:1.25}
+        th{background:#f1f5f9;color:#1e3a5f;font-weight:bold}
+        .info th{width:20%}.info td{width:30%;font-weight:600}
+        .sign{display:flex;gap:10px;margin-top:auto;padding-top:9mm}
+        .box{flex:1;border-top:2px solid #1e3a5f;padding-top:4px;text-align:center;font-size:13px;font-weight:bold;color:#1e3a5f}
+        .head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #1e3a5f;padding-bottom:2mm;margin-bottom:2mm}
+        .head img{height:44px;object-fit:contain}
+        .title{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:2mm}
+        .kind{font-size:17px;font-weight:bold;padding:4px 12px;border:1px solid ${tone[0]};background:${tone[1]};color:${tone[0]};border-radius:6px}
+        .no{color:#1e3a5f;font-weight:bold;font-size:17px}
+        .amt td,.amt th{background:#1e3a5f;color:#fff;font-weight:bold;font-size:16px}
         @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-      </style></head><body>
+      </style></head><body><div class="sheet">
       <div class="head">
         <img src="${window.location.origin}${linkAeroLogo}" alt="Link Aero" />
         <div class="co"><h1>Link Aero Trading Agency</h1></div>
       </div>
-      <div class="kind">${kind}</div>
-      <div class="no">${v.voucher_no}</div>
-      <table>
-        <tr><th>حساب الخزينة / Fixed account</th><td>${fixedAccount?.account_name ?? "—"}</td></tr>
-        ${cheque.cheque_no ? `<tr><th>رقم الشيك / Cheque number</th><td>${cheque.cheque_no}</td></tr><tr><th>تاريخ الشيك / Cheque date</th><td>${cheque.cheque_date ?? "—"}</td></tr><tr><th>البنك المسحوب عليه / Drawn on bank</th><td>${cheque.drawn_on_bank ?? "—"}</td></tr>` : ""}
-        <tr><th>Journal No / رقم القيد</th><td>${(v as any).je?.entry_no ?? "—"}</td></tr>
-        <tr><th>Date / التاريخ</th><td>${format(new Date(v.voucher_date), "dd/MM/yyyy")}</td></tr>
-        <tr><th>Party / الطرف</th><td>${v.party_name ?? "—"}</td></tr>
-        <tr class="amt"><th>Amount / المبلغ</th><td>${num(v.amount)} ${v.currency}</td></tr>
-        <tr><th>Rate / سعر التحويل</th><td>${v.exchange_rate}</td></tr>
-        <tr><th>EGP equivalent / المقابل بالجنيه</th><td>${num(v.base_amount)} EGP</td></tr>
-        <tr><th>Description / البيان</th><td>${v.description ?? ""}</td></tr>
-        <tr><th>Status / الحالة</th><td>${STATUS_LABEL[v.status]}</td></tr>
+      <div class="title"><div class="kind">${kind}</div><div class="no">${v.voucher_no}</div></div>
+      <table class="info">
+        <tr><th>حساب الخزينة / Fixed account</th><td>${fixedAccount?.account_name ?? "—"}</td><th>Date / التاريخ</th><td>${format(new Date(v.voucher_date), "dd/MM/yyyy")}</td></tr>
+        ${cheque.cheque_no ? `<tr><th>رقم الشيك / Cheque no</th><td>${cheque.cheque_no}</td><th>تاريخ الشيك / Cheque date</th><td>${cheque.cheque_date ?? "—"}</td></tr><tr><th>البنك المسحوب عليه / Drawn on</th><td colspan="3">${cheque.drawn_on_bank ?? "—"}</td></tr>` : ""}
+        <tr><th>Party / الطرف</th><td>${v.party_name ?? "—"}</td><th>Journal No / رقم القيد</th><td>${(v as any).je?.entry_no ?? "—"}</td></tr>
+        <tr class="amt"><th>Amount / المبلغ</th><td>${num(v.amount)} ${v.currency}</td><th>EGP / بالجنيه</th><td>${num(v.base_amount)} EGP</td></tr>
+        <tr><th>Rate / سعر التحويل</th><td>${v.exchange_rate}</td><th>Status / الحالة</th><td>${STATUS_LABEL[v.status]}</td></tr>
+        <tr><th>Description / البيان</th><td colspan="3">${v.description ?? ""}</td></tr>
       </table>
       ${(() => {
         const ls = ((v as any).lines as VoucherLine[] | undefined)?.length
@@ -853,7 +853,7 @@ export default function TreasuryVouchersPage() {
         <div class="box">Recipient<br/>المستلم</div>
         <div class="box">Reviewer<br/>المراجع</div>
         <div class="box">Approving Authority<br/>السلطة المعتمدة</div>
-      </div>
+      </div></div>
       <script>window.onload=()=>{const i=document.images;let n=i.length;if(!n)return window.print();for(const im of i){const d=()=>{if(--n===0)window.print()};im.complete?d():(im.onload=im.onerror=d)}}</script>
       </body></html>`);
     w.document.close();
