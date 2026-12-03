@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Open complete all-history, all-currency details from treasury pool and metric cards; verified cash and custody with saved transactions, seven card dialogs, mobile scrolling and 27 unit tests.
+- [x] Delete all treasury vouchers, custody/advances and their linked journals; removed 33 vouchers, 28 journals and 56 journal lines; database counts and seven card dialogs verified empty after deletion.
 - [x] Display positive cash balances for all currencies and add an all-currencies view without combining monetary totals; positive/zero/negative filtering tests passed and the current empty-positive state verified in the authenticated UI.
 - [x] Add quick entry buttons for receipt, payment, cost, custody, advance, Meeza and cheque vouchers; all nine forms opened in the authenticated UI without saving financial entries.
 - [x] Show today's transactions directly when a currency is selected; authenticated daily statement and mobile layout verified, with no current-day transactions present; automatic scroll compiled but its final browser recheck was unavailable after the session changed.

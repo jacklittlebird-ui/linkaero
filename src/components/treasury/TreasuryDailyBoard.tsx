@@ -19,13 +19,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { CalendarButton } from "@/components/ui/date-input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { dailyTreasuryTransactions, nonZeroTreasuryBalances } from "@/lib/treasuryDashboard";
+import { dailyTreasuryTransactions, nonZeroTreasuryBalances, treasuryCardTransactions, type TreasuryDetailKind } from "@/lib/treasuryDashboard";
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const toDMY = (iso: string) => iso.split("-").reverse().join("/");
 const fromDMY = (s: string) => { const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 
-type Row = TVoucher & { id: string; voucher_no: string; description: string; party_name: string | null; repayment_plan?: string | null };
+type Row = TVoucher & { id: string; voucher_no: string; description: string; party_name: string | null; repayment_plan?: string | null; cheque_no?: string | null; cheque_date?: string | null; drawn_on_bank?: string | null; exchange_rate?: number; reference?: string | null; notes?: string | null };
 
 const Heading = ({ children }: { children: React.ReactNode }) => (
   <h2 className="border-s-4 border-accent ps-2 text-base font-bold">{children}</h2>
@@ -37,6 +37,11 @@ export default function TreasuryDailyBoard() {
   const [pool, setPool] = useState<TreasuryPool>("cash");
   const [allCurrencies, setAllCurrencies] = useState(false);
   const [activeView, setActiveView] = useState("overview");
+  const [detail, setDetail] = useState<{ pool: TreasuryPool; kind: TreasuryDetailKind; title: string } | null>(null);
+  const [detailCurrency, setDetailCurrency] = useState("all");
+  const openDetail = (selectedPool: TreasuryPool, kind: TreasuryDetailKind, title: string) => {
+    setDetailCurrency("all"); setDetail({ pool: selectedPool, kind, title });
+  };
   const statementRef = useRef<HTMLDivElement>(null);
   const qc = useQueryClient();
   const [repayTarget, setRepayTarget] = useState<Row | null>(null);
@@ -69,7 +74,7 @@ export default function TreasuryDailyBoard() {
       const result: Row[] = [];
       for (let offset = 0; ; offset += 1000) {
       const { data, error } = await supabase.from("treasury_vouchers")
-        .select("id,voucher_no,voucher_type,payment_subtype,status,currency,amount,voucher_date,description,party_name,settled_amount,recovered_amount,repayment_plan,cash_account_id,bank_account_id,lines")
+        .select("id,voucher_no,voucher_type,payment_subtype,status,currency,amount,voucher_date,description,party_name,settled_amount,recovered_amount,repayment_plan,cash_account_id,bank_account_id,lines,cheque_no,cheque_date,drawn_on_bank,exchange_rate,reference,notes")
         .neq("status", "void").order("voucher_date").order("id").range(offset, offset + 999);
       if (error) throw error;
       result.push(...(data ?? []) as unknown as Row[]);
@@ -157,6 +162,11 @@ export default function TreasuryDailyBoard() {
     setCur(c); setAllCurrencies(false); selectPeriod("today"); setActiveView("statement");
   };
   const nonZeroBalances = nonZeroTreasuryBalances(poolSummaries.find((item) => item.pool === pool)?.values ?? []);
+  const detailRows = detail ? treasuryCardTransactions(detail.kind === "settlements" ? allVouchers : projectTreasuryPool(allVouchers, poolAccounts, detail.pool), detail.kind) : [];
+  const detailCurrencies = Array.from(new Set(detailRows.map((v) => v.currency))).sort();
+  const visibleDetails = detailCurrency === "all" ? detailRows : detailRows.filter((v) => v.currency === detailCurrency);
+  const statusName = (status: string) => ({ draft: "مسودة", pending_approval: "بانتظار الاعتماد", approved: "معتمد", posted: "مرحّل", settled: "مسوّى" }[status] ?? status);
+  const movementName = (v: Row) => isAdvance(v) ? "سلفة" : isCustody(v) ? "عهدة / معلّق" : v.voucher_type === "receipt" ? "وارد" : "منصرف";
   const quickEntries = [
     { tab: "receipt", label: "إذن استلام", icon: ArrowDownLeft },
     { tab: "general", label: "إذن صرف", icon: ArrowUpRight },
@@ -188,7 +198,7 @@ export default function TreasuryDailyBoard() {
       </div>
       {(error || accountsError) && <p role="alert" className="text-destructive">تعذر تحميل أرصدة الخزينة؛ أعد المحاولة.</p>}
       <div className="grid gap-4 md:grid-cols-3">
-        {poolSummaries.map((item) => <Button key={item.pool} variant="outline" onClick={() => { setPool(item.pool); setCur(null); setAllCurrencies(false); }} className={`h-auto min-h-[154px] items-stretch whitespace-normal bg-card p-5 text-start shadow-none ${pool === item.pool ? "border-primary ring-1 ring-primary/20" : "border-border"}`}>
+        {poolSummaries.map((item) => <Button key={item.pool} variant="outline" onClick={() => { setPool(item.pool); setCur(null); setAllCurrencies(false); openDetail(item.pool, "all", item.name); }} className={`h-auto min-h-[154px] items-stretch whitespace-normal bg-card p-5 text-start shadow-none ${pool === item.pool ? "border-primary ring-1 ring-primary/20" : "border-border"}`}>
           <div className="w-full min-w-0">
             <div className="mb-4 flex items-center justify-between gap-2"><span className="text-base font-bold">{item.name}</span><span className={`rounded-md p-2 ${item.pool === "cash" ? "bg-success/10 text-success" : item.pool === "meeza" ? "bg-primary/10 text-primary" : "bg-warning/10 text-warning"}`}><item.icon className="h-5 w-5" /></span></div>
             {item.pool === "cash" ? <div className="space-y-2">
@@ -206,11 +216,11 @@ export default function TreasuryDailyBoard() {
       {allCurrencies ? <section className="space-y-4"><Heading>أرصدة جميع العملات</Heading><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{nonZeroBalances.map((balance) => <Button key={balance.currency} variant="outline" onClick={() => selectCurrency(balance.currency)} className="h-auto min-h-24 justify-between gap-3 whitespace-normal bg-card p-4"><span dir="ltr">{balance.currency}</span><strong className="break-all text-2xl tabular-nums" dir="ltr">{fmt(balance.final)}</strong></Button>)}</div>{!isLoading && !nonZeroBalances.length && <p className="py-6 text-center text-muted-foreground">لا توجد أرصدة غير صفرية</p>}{isLoading && <Skeleton className="h-24 w-full" />}</section> : <>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: "إجمالي الوارد", amount: day.receipts, icon: ArrowDownLeft, color: "text-success", bg: "bg-success/10" },
-          { label: "إجمالي المنصرف", amount: day.payments, icon: ArrowUpRight, color: "text-rose", bg: "bg-rose/10" },
-          { label: "صافي حركة الفترة", amount: day.receipts - day.payments, icon: ArrowLeftRight, color: "text-primary", bg: "bg-primary/10" },
-          { label: "المعلقات والسلف", amount: day.pending + day.advances, icon: Clock3, color: "text-warning", bg: "bg-warning/10" },
-        ].map((metric) => <Card key={metric.label} className="shadow-none"><CardContent className="p-4"><div className="flex items-center justify-between gap-2"><span className="text-sm text-muted-foreground">{metric.label}</span><metric.icon className={`h-4 w-4 ${metric.color}`} /></div><div className="mt-3 flex flex-wrap items-baseline gap-2">{isLoading ? <Skeleton className="h-8 w-28" /> : <strong className="break-all text-2xl tabular-nums" dir="ltr">{fmt(metric.amount)}</strong>}<span className="text-xs text-muted-foreground">{currency}</span></div></CardContent></Card>)}
+          { label: "إجمالي الوارد", kind: "incoming" as const, amount: day.receipts, icon: ArrowDownLeft, color: "text-success" },
+          { label: "إجمالي المنصرف", kind: "outgoing" as const, amount: day.payments, icon: ArrowUpRight, color: "text-rose" },
+          { label: "صافي حركة الفترة", kind: "net" as const, amount: day.receipts - day.payments, icon: ArrowLeftRight, color: "text-primary" },
+          { label: "المعلقات والسلف", kind: "settlements" as const, amount: day.pending + day.advances, icon: Clock3, color: "text-warning" },
+        ].map((metric) => <Button key={metric.label} variant="outline" onClick={() => openDetail(metric.kind === "settlements" ? "cash" : pool, metric.kind, metric.label)} className="h-auto items-stretch whitespace-normal bg-card p-4 text-start shadow-none"><div className="w-full min-w-0"><div className="flex items-center justify-between gap-2"><span className="text-sm font-normal text-muted-foreground">{metric.label}</span><metric.icon className={`h-4 w-4 ${metric.color}`} /></div><div className="mt-3 flex flex-wrap items-baseline gap-2">{isLoading ? <Skeleton className="h-8 w-28" /> : <strong className="break-all text-2xl tabular-nums" dir="ltr">{fmt(metric.amount)}</strong>}<span className="text-xs font-normal text-muted-foreground">{currency}</span></div></div></Button>)}
       </div>
       <Tabs value={activeView} onValueChange={setActiveView} className="min-w-0">
         <div className="overflow-x-auto border-b"><TabsList className="h-auto min-w-max justify-start gap-1 rounded-none bg-transparent p-0">
@@ -320,6 +330,29 @@ export default function TreasuryDailyBoard() {
         </TabsContent>
       </Tabs>
       </>}
+      <Dialog open={!!detail} onOpenChange={(open) => { if (!open) setDetail(null); }}>
+        <DialogContent dir="rtl" className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-6xl flex-col overflow-hidden">
+          <DialogHeader className="pe-8"><DialogTitle>جميع المعاملات — {detail?.title}</DialogTitle></DialogHeader>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button size="sm" variant={detailCurrency === "all" ? "default" : "outline"} onClick={() => setDetailCurrency("all")}>جميع العملات</Button>
+            {detailCurrencies.map((c) => <Button key={c} size="sm" variant={detailCurrency === c ? "default" : "outline"} onClick={() => setDetailCurrency(c)}>{c}</Button>)}
+            <span className="ms-auto text-sm text-muted-foreground">عدد المعاملات: {visibleDetails.length}</span>
+          </div>
+          <div className="min-h-0 overflow-auto">
+            <table className="w-full min-w-[1100px] text-sm">
+              <thead className="bg-muted"><tr>{["التاريخ", "السند", "نوع الحركة", "البيان / الطرف", "العملة", "المبلغ", "سعر الصرف", "المسوّى / المسدد", "المتبقي", "الحالة", "بيانات الشيك / المرجع"].map((h) => <th key={h} className="p-3 text-start">{h}</th>)}</tr></thead>
+              <tbody>{visibleDetails.map((v, i) => <tr key={`${v.id}-${i}`} className="border-b">
+                <td className="whitespace-nowrap p-3" dir="ltr">{toDMY(v.voucher_date)}</td><td className="whitespace-nowrap p-3" dir="ltr">{v.voucher_no}</td><td className="p-3">{movementName(v)}</td>
+                <td className="min-w-48 p-3">{bayan(v)}{v.notes && <div className="text-xs text-muted-foreground">{v.notes}</div>}{v.repayment_plan && <div className="text-xs text-muted-foreground">{v.repayment_plan}</div>}</td>
+                <td className="p-3" dir="ltr">{v.currency}</td><td className="p-3 tabular-nums" dir="ltr">{fmt(Number(v.amount))}</td><td className="p-3 tabular-nums" dir="ltr">{fmt(Number(v.exchange_rate ?? 1))}</td>
+                <td className="p-3 tabular-nums" dir="ltr">{isPending(v) ? fmt(Number(isAdvance(v) ? v.recovered_amount || 0 : v.settled_amount || 0)) : "—"}</td>
+                <td className="p-3 tabular-nums" dir="ltr">{isAdvance(v) ? fmt(advanceRemaining(v)) : isCustody(v) ? fmt(v.status === "settled" ? 0 : Math.max(0, Number(v.amount) - Number(v.settled_amount || 0))) : "—"}</td>
+                <td className="p-3">{statusName(v.status)}</td><td className="p-3">{[v.cheque_no, v.cheque_date ? toDMY(v.cheque_date) : null, v.drawn_on_bank, v.reference].filter(Boolean).join(" — ") || "—"}</td>
+              </tr>)}{!visibleDetails.length && <tr><td colSpan={11} className="p-8 text-center text-muted-foreground">{isLoading ? "جارٍ تحميل المعاملات…" : "لا توجد معاملات"}</td></tr>}</tbody>
+            </table>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!repayTarget} onOpenChange={(open) => { if (!open) setRepayTarget(null); }}>
         <DialogContent dir="rtl"><DialogHeader><DialogTitle>تسوية سلفة — {repayTarget?.voucher_no}</DialogTitle></DialogHeader>
           <p>{repayTarget?.party_name} — المتبقي: {repayTarget ? fmt(advanceRemaining(repayTarget)) : ""} {repayTarget?.currency}</p>
