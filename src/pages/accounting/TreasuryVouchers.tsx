@@ -796,8 +796,6 @@ export default function TreasuryVouchersPage() {
     }
     const w = window.open("", "_blank", "width=800,height=900");
     if (!w) return;
-    const tone = v.voucher_type === "receipt" ? ["#16a34a", "#f0fdf4"]
-      : v.payment_subtype === "pending_custody" || v.payment_subtype === "advance" ? ["#b45309", "#fffbeb"] : ["#dc2626", "#fef2f2"];
     const kind = v.voucher_type === "receipt" ? "Receipt Voucher / سند قبض"
       : `${SUBTYPE_LABEL[(v.payment_subtype ?? "general") as PaymentSubtype]} / سند صرف`;
     const fixedAccount = cash.find((c) => c.id === v.cash_account_id) ?? banks.find((b) => b.id === v.bank_account_id);
@@ -807,21 +805,21 @@ export default function TreasuryVouchersPage() {
       <style>
         @page{size:A4 portrait;margin:0}
         html,body{margin:0;padding:0}
-        body{font-family:Arial,Helvetica,sans-serif;color:#111827}
-        .sheet{width:210mm;height:148.5mm;padding:5mm 6mm;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column}
-        h1{font-size:18px;margin:0;color:#1e3a5f}
+        body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff}
+        .sheet{width:210mm;max-height:148.5mm;padding:5mm 6mm;box-sizing:border-box;overflow:hidden}
+        h1{font-size:18px;margin:0;color:#000}
         table{width:100%;border-collapse:collapse;margin-bottom:3mm}
-        td,th{border:1px solid #9ca3af;padding:3px 6px;font-size:14px;text-align:left;line-height:1.25}
-        th{background:#f1f5f9;color:#1e3a5f;font-weight:bold}
+        td,th{border:1px solid #000;padding:3px 6px;font-size:14px;text-align:left;line-height:1.25}
+        th{background:#fff;color:#000;font-weight:bold}
         .info th{width:20%}.info td{width:30%;font-weight:600}
-        .sign{display:flex;gap:10px;margin-top:auto;padding-top:9mm}
-        .box{flex:1;border-top:2px solid #1e3a5f;padding-top:4px;text-align:center;font-size:13px;font-weight:bold;color:#1e3a5f}
-        .head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #1e3a5f;padding-bottom:2mm;margin-bottom:2mm}
+        .sign{display:flex;gap:10px;padding-top:12mm}
+        .box{flex:1;border-top:1.5px solid #000;padding-top:4px;text-align:center;font-size:13px;font-weight:bold;color:#000}
+        .head{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:2mm;margin-bottom:2mm}
         .head img{height:44px;object-fit:contain}
         .title{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:2mm}
-        .kind{font-size:17px;font-weight:bold;padding:4px 12px;border:1px solid ${tone[0]};background:${tone[1]};color:${tone[0]};border-radius:6px}
-        .no{color:#1e3a5f;font-weight:bold;font-size:17px}
-        .amt td,.amt th{background:#1e3a5f;color:#fff;font-weight:bold;font-size:16px}
+        .kind{font-size:17px;font-weight:bold;padding:4px 12px;border:1.5px solid #000;background:#fff;color:#000;border-radius:6px}
+        .no{color:#000;font-weight:bold;font-size:17px}
+        .amt td,.amt th{background:#fff;color:#000;font-weight:bold;font-size:16px;border-top:2px solid #000;border-bottom:2px solid #000}
         @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
       </style></head><body><div class="sheet">
       <div class="head">
