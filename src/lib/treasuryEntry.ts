@@ -5,6 +5,12 @@ export interface SearchableTreasuryAccount {
   name_ar: string | null;
 }
 
+// One editable description feeds both voucher fields; retain legacy expense-only text.
+export function treasuryVoucherNarrative(description: string, legacyExpenseItem?: string | null) {
+  const narrative = description || legacyExpenseItem || "";
+  return { description: narrative, expense_item: narrative || null };
+}
+
 const TREASURY_TABS = ["receipt", "general", "pending_custody", "advance", "cost", "meeza", "collection_receipt", "collection_payment", "balances", "fx"] as const;
 export type TreasuryTab = typeof TREASURY_TABS[number];
 

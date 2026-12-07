@@ -1,4 +1,5 @@
 # Architecture rules
+- Treasury receipt/payment forms use one editable narrative for expense_item and description; shared normalization prevents conflicting voucher and accounting text while preserving legacy expense-only entries on edit.
 - Treasury overview projects non-void saved voucher movements by configured cash-account pool and counterpart lines; one funding voucher affects each pool once without prematurely posting the ledger.
 - Treasury edits synchronize unposted journals, posted vouchers require reversal rather than direct changes, and private per-user broadcasts invalidate operational views while persistent cashier notices record edits and voids.
 - Collection-cheque voucher approval preserves the linked invoice's unpaid status; this prevents treating an uncleared instrument as collected cash.

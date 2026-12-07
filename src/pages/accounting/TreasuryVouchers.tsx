@@ -51,7 +51,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { DateInput, CalendarButton } from "@/components/ui/date-input";
 import linkAeroLogo from "@/assets/linkaero-logo.png";
 import { ChevronsUpDown, Check, Pencil, Trash2 } from "lucide-react";
-import { filterTreasuryAccounts, selectTreasuryRate, treasuryTabFromParams, treasuryTabParams, type TreasuryTab } from "@/lib/treasuryEntry";
+import { filterTreasuryAccounts, selectTreasuryRate, treasuryTabFromParams, treasuryTabParams, treasuryVoucherNarrative, type TreasuryTab } from "@/lib/treasuryEntry";
 import { costCentresComplete, isOperationalVoucher, type TreasuryPool } from "@/lib/treasuryBalance";
 import { useTreasuryChanges } from "@/hooks/useTreasuryChanges";
 import TreasuryNotices from "@/components/treasury/TreasuryNotices";
@@ -632,9 +632,8 @@ export default function TreasuryVouchersPage() {
         payment_subtype: form.payment_subtype,
         pending_kind: form.payment_subtype === "pending_custody" ? form.pending_kind : null,
         repayment_plan: form.payment_subtype === "advance" ? form.repayment_plan : null,
-        expense_item: form.expense_item || null,
+        ...treasuryVoucherNarrative(form.description),
         voucher_date: form.voucher_date,
-        description: form.description || "",
         reference: form.reference || null,
         currency: form.currency,
         amount: Number(form.amount),
@@ -898,6 +897,7 @@ export default function TreasuryVouchersPage() {
     next.manual_rate = Number(v.exchange_rate) || 0;
     next.instrument_mode = cash.find((c) => c.id === v.cash_account_id)?.treasury_kind ?? "cash";
     next.flight_date = v.flight_date ? v.flight_date.split("-").reverse().join("/") : "";
+    Object.assign(next, treasuryVoucherNarrative(v.description, v.expense_item));
     const saved = (v as any).lines as VoucherLine[] | undefined;
     next.lines = saved && saved.length
       ? saved.map((l) => ({ account_id: l.account_id, amount: Number(l.amount), description: l.description || "" }))
@@ -1306,13 +1306,6 @@ export default function TreasuryVouchersPage() {
               </Select>
             </div>
 
-            {isGeneral && (
-              <div className="col-span-2">
-                <Label>بند المصروف</Label>
-                <Input value={form.expense_item} onChange={(e) => setForm({ ...form, expense_item: e.target.value })} />
-              </div>
-            )}
-
             {isCustody && (
               <div>
                 <Label>نوع العهدة</Label>
@@ -1608,8 +1601,9 @@ export default function TreasuryVouchersPage() {
             </div>
             <SectionTitle>البيان</SectionTitle>
             <div className="col-span-2">
-              <Label>البيان المحاسبي</Label>
-              <Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <Label htmlFor="voucher-description">بند المصروف / البيان المحاسبي</Label>
+              <Input id="voucher-description" value={form.description}
+                onChange={(e) => setForm((f) => ({ ...f, ...treasuryVoucherNarrative(e.target.value) }))} />
             </div>
             <div className="col-span-2">
               <Label>ملاحظات</Label>

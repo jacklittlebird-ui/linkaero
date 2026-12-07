@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { filterTreasuryAccounts, selectTreasuryRate, treasuryRateSide, treasuryTabFromParams, treasuryTabParams } from "./treasuryEntry";
+import { filterTreasuryAccounts, selectTreasuryRate, treasuryRateSide, treasuryTabFromParams, treasuryTabParams, treasuryVoucherNarrative } from "./treasuryEntry";
 
 const accounts = [
   { id: "current", code: "12110011", name: "جارى الشريك لينك مصر جنيه", name_ar: "جارى الشريك لينك مصر جنيه" },
   { id: "bank", code: "1201220001", name: "CIB", name_ar: "البنك التجارى الدولى" },
 ];
 describe("treasury entry rules", () => {
+  it("keeps the expense item identical to the accounting description for receipts and payments", () => {
+    expect(treasuryVoucherNarrative("سداد مصروفات الكهرباء", "بيان قديم مختلف")).toEqual({
+      description: "سداد مصروفات الكهرباء", expense_item: "سداد مصروفات الكهرباء",
+    });
+    expect(treasuryVoucherNarrative("تحصيل مستحقات العميل")).toEqual({
+      description: "تحصيل مستحقات العميل", expense_item: "تحصيل مستحقات العميل",
+    });
+    expect(treasuryVoucherNarrative("", "مصروف سابق")).toEqual({
+      description: "مصروف سابق", expense_item: "مصروف سابق",
+    });
+    expect(treasuryVoucherNarrative("")).toEqual({ description: "", expense_item: null });
+  });
   it("preserves independent instrument tabs in portal links", () => {
     for (const tab of ["meeza", "collection_receipt", "collection_payment"]) expect(treasuryTabFromParams(new URLSearchParams(`tab=${tab}`))).toBe(tab);
   });
