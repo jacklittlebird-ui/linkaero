@@ -23,3 +23,4 @@
 - The Arabic interface renders right-to-left: the app tree wraps Radix `DirectionProvider` with the live i18n direction, shared UI primitives use logical (start/end) utilities, and numeric/chart text stays isolated left-to-right; this keeps tabs, menus, dialogs, tables and charts flipping together with the language.
 
 - Resolve the root landing page from the hydrated active channel, and share the welcome banner between operational home pages; this avoids a main-dashboard flash for Treasury and keeps greeting, clock and background selection consistent.
+- Changing a flight's airline relinks its security dispatches to the new airline's contract and clears uninvoiced saved charges (DB trigger); stale contracts must never price a flight.
