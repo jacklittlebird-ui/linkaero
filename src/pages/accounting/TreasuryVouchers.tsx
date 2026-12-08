@@ -367,14 +367,14 @@ export default function TreasuryVouchersPage() {
   const [recoverAmount, setRecoverAmount] = useState<number>(0);
 
   const { data: voucherNumber, isFetching: numberLoading, isError: numberError } = useQuery({
-    queryKey: ["treasury_number_reservation", numberRequest, form.payment_subtype, form.voucher_date],
+    queryKey: ["treasury_number_reservation", numberRequest, form.payment_subtype, form.instrument_mode, form.voucher_date],
     enabled: dialogOpen && !!user && !editing,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     retry: false,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("reserve_treasury_voucher_number", {
-        _subtype: form.payment_subtype, _date: form.voucher_date,
+        _subtype: form.instrument_mode === "meeza" ? "meeza" : form.payment_subtype, _date: form.voucher_date,
       });
       if (error) throw error;
       return data as { id: string; voucher_no: string };
@@ -566,7 +566,6 @@ export default function TreasuryVouchersPage() {
     const kind = cash.find((c) => c.id === v.cash_account_id)?.treasury_kind ?? "cash";
     if (tab === "meeza") return kind === "meeza";
     if (tab === "meeza_funding") return kind === "cash" && v.movement_kind === "meeza_funding";
-    if (tab === "general" && v.movement_kind === "meeza_funding") return false;
     if (tab === "collection_receipt") return kind === "collection_cheques" && v.voucher_type === "receipt";
     if (tab === "collection_payment") return kind === "collection_cheques" && v.voucher_type === "payment";
     return kind === "cash" && (tab === "receipt" ? v.voucher_type === "receipt" : v.payment_subtype === tab);
@@ -858,7 +857,9 @@ export default function TreasuryVouchersPage() {
     w.document.close();
   };
 
-  const openCreate = (tab: TabKey) => {
+  const openCreate = (requested: TabKey) => {
+    const fundMeeza = requested === "meeza_funding";
+    const tab: TabKey = fundMeeza ? "general" : requested;
     const mode: TreasuryPool = tab === "meeza" ? "meeza" : tab.startsWith("collection_") ? "collection_cheques" : "cash";
     const subtype: PaymentSubtype | null =
       tab === "receipt" || tab === "collection_receipt" || tab === "balances" || tab === "fx" ? null
@@ -873,7 +874,7 @@ export default function TreasuryVouchersPage() {
     const next = { ...emptyForm(subtype), instrument_mode: mode, cash_account_id: mode === "cash" ? "" : account?.id ?? "", currency: account?.currency ?? "EGP" };
     if (mode === "meeza") next.movement_kind = "expense";
     if (mode === "collection_cheques") next.movement_kind = subtype === null ? "customer" : "other";
-    if (mode === "cash" && (tab === "meeza_funding" || (tab === "general" && searchParams.get("fund") === "meeza"))) {
+    if (mode === "cash" && (fundMeeza || (tab === "general" && searchParams.get("fund") === "meeza"))) {
       const card = cash.find((c) => c.treasury_kind === "meeza");
       next.movement_kind = "meeza_funding";
       next.lines = [{ account_id: card?.gl_account_id ?? "", amount: 0, description: "تغذية كارت ميزة من الخزينة" }];
@@ -950,7 +951,6 @@ export default function TreasuryVouchersPage() {
     { key: "advance", label: "Advances", icon: <HandCoins className="h-4 w-4" /> },
     { key: "cost", label: "Cost Vouchers", icon: <FileCheck2 className="h-4 w-4" /> },
     { key: "meeza", label: "سند صرف كارت ميزة", icon: <Wallet className="h-4 w-4" /> },
-    { key: "meeza_funding", label: "تغذية كارت ميزة", icon: <Wallet className="h-4 w-4" /> },
     { key: "collection_receipt", label: "استلام شيكات تحت التحصيل", icon: <ArrowDownCircle className="h-4 w-4" /> },
     { key: "collection_payment", label: "صرف شيكات تحت التحصيل", icon: <ArrowUpCircle className="h-4 w-4" /> },
     { key: "balances", label: "Balances", icon: <Wallet className="h-4 w-4" /> },
@@ -971,7 +971,7 @@ export default function TreasuryVouchersPage() {
         </div>
         {activeTab !== "balances" && activeTab !== "fx" && (
           <div className="flex gap-2 flex-wrap">
-            {(["meeza", "meeza_funding", "collection_receipt", "collection_payment"] as TabKey[]).includes(activeTab) && <Button onClick={() => openCreate(activeTab)}><Plus className="h-4 w-4 me-2" />سند جديد — {TAB_META.find((t) => t.key === activeTab)?.label}</Button>}
+            {(["meeza", "collection_receipt", "collection_payment"] as TabKey[]).includes(activeTab) && <Button onClick={() => openCreate(activeTab)}><Plus className="h-4 w-4 me-2" />سند جديد — {TAB_META.find((t) => t.key === activeTab)?.label}</Button>}
             <Button variant="outline" onClick={exportRows}>
               <Download className="h-4 w-4 mr-2" /> Export
             </Button>
