@@ -564,6 +564,8 @@ export default function TreasuryVouchersPage() {
   const matchesTab = (v: Voucher, tab: TabKey) => {
     const kind = cash.find((c) => c.id === v.cash_account_id)?.treasury_kind ?? "cash";
     if (tab === "meeza") return kind === "meeza";
+    if (tab === "meeza_funding") return kind === "cash" && v.movement_kind === "meeza_funding";
+    if (tab === "general" && v.movement_kind === "meeza_funding") return false;
     if (tab === "collection_receipt") return kind === "collection_cheques" && v.voucher_type === "receipt";
     if (tab === "collection_payment") return kind === "collection_cheques" && v.voucher_type === "payment";
     return kind === "cash" && (tab === "receipt" ? v.voucher_type === "receipt" : v.payment_subtype === tab);
@@ -859,7 +861,7 @@ export default function TreasuryVouchersPage() {
     const mode: TreasuryPool = tab === "meeza" ? "meeza" : tab.startsWith("collection_") ? "collection_cheques" : "cash";
     const subtype: PaymentSubtype | null =
       tab === "receipt" || tab === "collection_receipt" || tab === "balances" || tab === "fx" ? null
-        : mode !== "cash" ? "general" : (tab as PaymentSubtype);
+        : mode !== "cash" || tab === "meeza_funding" ? "general" : (tab as PaymentSubtype);
     setSearchParams((params) => {
       const next = treasuryTabParams(params, tab === "balances" || tab === "fx" ? "receipt" : tab);
       next.delete("create");
@@ -870,10 +872,11 @@ export default function TreasuryVouchersPage() {
     const next = { ...emptyForm(subtype), instrument_mode: mode, cash_account_id: mode === "cash" ? "" : account?.id ?? "", currency: account?.currency ?? "EGP" };
     if (mode === "meeza") next.movement_kind = "expense";
     if (mode === "collection_cheques") next.movement_kind = subtype === null ? "customer" : "other";
-    if (mode === "cash" && tab === "general" && searchParams.get("fund") === "meeza") {
+    if (mode === "cash" && (tab === "meeza_funding" || (tab === "general" && searchParams.get("fund") === "meeza"))) {
       const card = cash.find((c) => c.treasury_kind === "meeza");
       next.movement_kind = "meeza_funding";
-      next.lines = [{ account_id: card?.gl_account_id ?? "", amount: 0, description: "تمويل كارت ميزة" }];
+      next.lines = [{ account_id: card?.gl_account_id ?? "", amount: 0, description: "تغذية كارت ميزة من الخزينة" }];
+      next.description = "تغذية كارت ميزة من الخزينة";
       next.account_id = card?.gl_account_id ?? "";
     }
     setForm(next);
@@ -946,6 +949,7 @@ export default function TreasuryVouchersPage() {
     { key: "advance", label: "Advances", icon: <HandCoins className="h-4 w-4" /> },
     { key: "cost", label: "Cost Vouchers", icon: <FileCheck2 className="h-4 w-4" /> },
     { key: "meeza", label: "سند صرف كارت ميزة", icon: <Wallet className="h-4 w-4" /> },
+    { key: "meeza_funding", label: "تغذية كارت ميزة", icon: <Wallet className="h-4 w-4" /> },
     { key: "collection_receipt", label: "استلام شيكات تحت التحصيل", icon: <ArrowDownCircle className="h-4 w-4" /> },
     { key: "collection_payment", label: "صرف شيكات تحت التحصيل", icon: <ArrowUpCircle className="h-4 w-4" /> },
     { key: "balances", label: "Balances", icon: <Wallet className="h-4 w-4" /> },
@@ -966,7 +970,7 @@ export default function TreasuryVouchersPage() {
         </div>
         {activeTab !== "balances" && activeTab !== "fx" && (
           <div className="flex gap-2 flex-wrap">
-            {(["meeza", "collection_receipt", "collection_payment"] as TabKey[]).includes(activeTab) && <Button onClick={() => openCreate(activeTab)}><Plus className="h-4 w-4 me-2" />سند جديد — {TAB_META.find((t) => t.key === activeTab)?.label}</Button>}
+            {(["meeza", "meeza_funding", "collection_receipt", "collection_payment"] as TabKey[]).includes(activeTab) && <Button onClick={() => openCreate(activeTab)}><Plus className="h-4 w-4 me-2" />سند جديد — {TAB_META.find((t) => t.key === activeTab)?.label}</Button>}
             <Button variant="outline" onClick={exportRows}>
               <Download className="h-4 w-4 mr-2" /> Export
             </Button>
@@ -1253,7 +1257,7 @@ export default function TreasuryVouchersPage() {
           <DialogHeader className={`-mx-6 -mt-6 rounded-t-lg border-b px-6 py-4 ${form.payment_subtype === null ? "bg-success/10 border-success/30" : form.payment_subtype === "pending_custody" || form.payment_subtype === "advance" ? "bg-warning/10 border-warning/30" : "bg-destructive/10 border-destructive/30"}`}>
             <div className="flex flex-wrap items-center justify-between gap-3 pe-10">
               <DialogTitle className="text-xl">
-                {editing ? "تعديل " : ""}{form.payment_subtype ? SUBTYPE_LABEL_AR[form.payment_subtype] : "سند قبض"}{isInstrument ? ` — ${fixedLabel}` : ""}
+                {editing ? "تعديل " : ""}{form.movement_kind === "meeza_funding" ? "تغذية كارت ميزة — تحويل من الخزينة" : form.payment_subtype ? SUBTYPE_LABEL_AR[form.payment_subtype] : "سند قبض"}{isInstrument ? ` — ${fixedLabel}` : ""}
               </DialogTitle>
               <Badge variant={form.payment_subtype === null ? "default" : "secondary"} className="text-sm">
                 {editing ? editing.voucher_no : voucherNumber?.voucher_no ?? "…"}

@@ -173,7 +173,7 @@ export default function TreasuryDailyBoard() {
     { tab: "cost", label: "صرف تكاليف", icon: Receipt },
     { tab: "pending_custody", label: "صرف عهدة", icon: Wallet },
     { tab: "advance", label: "صرف سلفة", icon: Clock3 },
-    { tab: "general&fund=meeza", label: "تمويل كارت ميزة", icon: Plus },
+    { tab: "meeza_funding", label: "تغذية كارت ميزة", icon: Plus },
     { tab: "meeza", label: "صرف كارت ميزة", icon: CreditCard },
     { tab: "collection_receipt", label: "استلام شيكات", icon: ArrowDownLeft },
     { tab: "collection_payment", label: "صرف شيكات", icon: ArrowUpRight },

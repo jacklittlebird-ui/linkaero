@@ -11,7 +11,7 @@ export function treasuryVoucherNarrative(description: string, legacyExpenseItem?
   return { description: narrative, expense_item: narrative || null };
 }
 
-const TREASURY_TABS = ["receipt", "general", "pending_custody", "advance", "cost", "meeza", "collection_receipt", "collection_payment", "balances", "fx"] as const;
+const TREASURY_TABS = ["receipt", "general", "pending_custody", "advance", "cost", "meeza", "meeza_funding", "collection_receipt", "collection_payment", "balances", "fx"] as const;
 export type TreasuryTab = typeof TREASURY_TABS[number];
 
 export function treasuryTabFromParams(params: URLSearchParams): TreasuryTab {
