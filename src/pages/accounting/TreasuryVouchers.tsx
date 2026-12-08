@@ -863,7 +863,7 @@ export default function TreasuryVouchersPage() {
     const mode: TreasuryPool = tab === "meeza" ? "meeza" : tab.startsWith("collection_") ? "collection_cheques" : "cash";
     const subtype: PaymentSubtype | null =
       tab === "receipt" || tab === "collection_receipt" || tab === "balances" || tab === "fx" ? null
-        : mode !== "cash" || tab === "meeza_funding" ? "general" : (tab as PaymentSubtype);
+        : mode !== "cash" ? "general" : (tab as PaymentSubtype);
     setSearchParams((params) => {
       const next = treasuryTabParams(params, tab === "balances" || tab === "fx" ? "receipt" : tab);
       next.delete("create");
