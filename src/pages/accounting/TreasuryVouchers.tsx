@@ -115,6 +115,7 @@ interface Voucher {
   voucher_type: VoucherType;
   payment_subtype: PaymentSubtype | null;
   pending_kind: "company" | "current" | null;
+  movement_kind?: string | null;
   expense_item: string | null;
   voucher_date: string;
   status: VoucherStatus;
