@@ -604,8 +604,8 @@ export default function TreasuryVouchersPage() {
       if (!form.cash_account_id && !form.bank_account_id) throw new Error("اختر الخزينة أو الحساب البنكي");
       if (form.instrument_mode !== "cash" && cash.find((c) => c.id === form.cash_account_id)?.treasury_kind !== form.instrument_mode)
         throw new Error("اختر الحساب الثابت الصحيح للسند");
-      if (form.instrument_mode === "collection_cheques" && form.payment_subtype === null && (!form.invoice_id || !form.party_name.trim() || !form.cheque_no.trim() || !form.cheque_date || form.on_account))
-        throw new Error("استلام الشيك يتطلب العميل والفاتورة ورقم الشيك وتاريخه");
+      if (form.instrument_mode === "collection_cheques" && form.payment_subtype === null && (!form.party_name.trim() || !form.cheque_no.trim() || !form.cheque_date || (form.movement_kind === "customer" && !form.on_account && !form.invoice_id)))
+        throw new Error("استلام الشيك يتطلب اسم الطرف ورقم الشيك وتاريخه، والفاتورة ما لم يكن دفعة تحت الحساب");
       if (!form.amount || form.amount <= 0) throw new Error("المبلغ يجب أن يكون أكبر من صفر");
       if (form.payment_subtype === "cost" && !costCentresComplete(form)) throw new Error("سند التكلفة يتطلب العميل / شركة الطيران، المحطة، نوع الخدمة، والمورد");
       if ((form.lines ?? []).length === 0 || (form.lines ?? []).some((l) => !l.account_id))
@@ -1387,7 +1387,7 @@ export default function TreasuryVouchersPage() {
             {(form.payment_subtype === null || isGeneral) && (
               <div className="col-span-2">
                 <Label>{form.payment_subtype === null ? "نوع المقبوضات" : "نوع المدفوعات"}</Label>
-                <Select value={form.movement_kind} disabled={isInstrument} onValueChange={setKind}>
+                <Select value={form.movement_kind} disabled={form.instrument_mode === "meeza" && form.payment_subtype === null} onValueChange={setKind}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {(form.payment_subtype === null ? RECEIPT_KINDS : PAYMENT_KINDS).map((k) => (
@@ -1408,7 +1408,7 @@ export default function TreasuryVouchersPage() {
             {(form.movement_kind === "customer" || form.movement_kind === "supplier") && (form.payment_subtype === null || isGeneral) && (
               <div className="col-span-2 rounded border p-3 space-y-2">
                 <div className="flex items-center gap-2 text-sm">
-                  <Checkbox id="voucher-on-account" disabled={form.instrument_mode === "collection_cheques"} checked={form.on_account}
+                  <Checkbox id="voucher-on-account" checked={form.on_account}
                     onCheckedChange={(checked) => setForm((f) => ({ ...f, on_account: checked === true, invoice_id: "", vendor_invoice_id: "" }))} />
                   <Label htmlFor="voucher-on-account">
                   دفعة تحت الحساب (بدون ربط بفاتورة)
