@@ -352,7 +352,7 @@ main [role="tablist"] {
   main.app-scroll .overflow-x-auto,
   main.app-scroll .overflow-auto,
   main.app-scroll .ops-scroll,
-  main.app-scroll .overflow-hidden:has(table) {
+  main.app-scroll .overflow-hidden:has(table):not(.modal-panel) {
     overflow: visible !important;
     max-height: none !important;
   }

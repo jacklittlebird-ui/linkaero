@@ -578,7 +578,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 backdrop-blur-sm p-4">
-      <div className="bg-card rounded-2xl border shadow-2xl w-full max-w-6xl max-h-[95vh] overflow-hidden flex flex-col">
+      <div className="bg-card rounded-2xl border shadow-2xl w-full max-w-6xl max-h-[95vh] overflow-hidden flex flex-col modal-panel">
         {/* Header — gradient with summary chips */}
         <div className="relative bg-gradient-to-r from-primary/10 via-primary/5 to-accent/10 border-b px-8 py-7">
           <div className="flex items-start justify-between gap-6">
