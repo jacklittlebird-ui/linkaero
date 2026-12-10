@@ -54,7 +54,7 @@ export const EGYPTAIR_SECTIONS: WorkOrderSection[] = [
     u("U1", "Chocks"), u("U2", "Marshalling"), u("U3", "Water Service"), u("U4", "Toilet Service"), u("U5", "Internal Cabin Cleaning"),
   ] },
   { key: "hour", title: "Services per Hour", perHour: true, items: [
-    u("H1", "Passenger Steps"), u("H2", "Tractor"), u("H3", "Baggage Cart"), u("H4", "Belt Conveyor"),
+    u("H1", "Passenger Steps"), { code: "H1", key: "H1-2", name: "Passenger Steps" }, u("H2", "Tractor"), u("H3", "Baggage Cart"), u("H4", "Belt Conveyor"),
     u("H5", "Semi Skilled Worker (Labourers)"), u("H6", "Loading Platform"), u("H7", "Single Container Dolly"),
     u("H8", "Double Container Dolly"), u("H9", "Pallet Dolly 10 ft"), u("H10", "Pallet Dolly 20 ft"),
     u("H11", "Upper Deck Loading Platform"), u("H12", "Transporter"), u("H13", "Fork Lift up to 20 ton"),

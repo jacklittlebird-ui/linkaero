@@ -36,8 +36,11 @@ interface Props {
 
 const EGYPTAIR_HEADER: { key: string; label: string; options?: string[] }[] = [
   { key: "wo_no", label: "Work Order No." },
+  { key: "cn", label: "C.N." },
   { key: "shift", label: "Shift" },
   { key: "terminal", label: "Terminal" },
+  { key: "customer_name", label: "Customer Name" },
+  { key: "agent", label: "Agent" },
   { key: "handling_type", label: "Type of Handling", options: ["Full Handling", "Ramp Handling", "Cargo Handling", "Ground Services"] },
   { key: "flight_situation", label: "Flight Situation", options: ["Turnaround", "Transit", "Night Stop", "Technical", "Ferry (In / Out)"] },
   { key: "payment", label: "Payment", options: ["Cash", "Debit"] },
@@ -45,6 +48,7 @@ const EGYPTAIR_HEADER: { key: string; label: string; options?: string[] }[] = [
   { key: "pax_dep", label: "Passengers No. (DEP)" },
   { key: "cargo_off_kgs", label: "Cargo Offloading (KGS)" },
   { key: "cargo_load_kgs", label: "Cargo Loading (KGS)" },
+  { key: "cargo_total_kgs", label: "Total Weight (KGS)" },
   { key: "notes", label: "Operation Notes" },
   { key: "customer_open", label: "Customer — Open / Name" },
   { key: "customer_close", label: "Customer — Close / Name" },
