@@ -43,7 +43,8 @@ export function allowedHandlingProviders(opts: {
   return ["egyptair", "eas"];
 }
 
-export interface WorkOrderItem { code: string; name: string; perHour?: boolean }
+export interface WorkOrderItem { code: string; name: string; key?: string }
+export const itemKey = (i: WorkOrderItem) => i.key || i.code;
 export interface WorkOrderSection { key: string; title: string; perHour: boolean; items: WorkOrderItem[] }
 
 const u = (code: string, name: string): WorkOrderItem => ({ code, name });
@@ -74,37 +75,44 @@ export const EGYPTAIR_SECTIONS: WorkOrderSection[] = [
 ];
 
 const EAS_UNIT: WorkOrderItem[] = [
-  u("100", "Load Sheet"), u("101", "Air Starter - Normal Body"), u("102", "Air Starter - Wide Body"), u("103", "Toilet Service"),
-  u("104", "Water Service"), u("105", "Chocks"), u("106", "Marshalling"), u("107", "Towing A/C - Normal Body"),
-  u("108", "Towing A/C - Wide Body"), u("109", "Push Back - Normal Body"), u("110", "Push Back - Wide Body"),
-  u("111", "Change of Head Rest up to 100 Pax"), u("112", "Change of Head Rest up to 200 Pax"), u("113", "Change of Head Rest over 200 Pax"),
-  u("114", "Int. A/C Clean - up to 100 Pax"), u("115", "Int. A/C Clean - up to 200 Pax"), u("116", "Int. A/C Clean - over 200 Pax"),
-  u("117", "Baggage ID - up to 100 Pax"), u("118", "Baggage ID - up to 200 Pax"), u("119", "Baggage ID - over 200 Pax"),
-  u("120", "Passenger Transport per Trip"), u("121", "Crew/VIP/F. Class Transport"), u("123", "Start Up Communication with Head Set"),
-  u("124", "Catering High-Lift"), u("126", "Cat. Change Belly / Cabin or V.V"), u("127", "Handicapped Vehicle"),
-  u("128", "Prep./Del. ATC Flt Plan/Forecast/NOTAMs"), u("131", "Fire Brigade"), u("133", "Security Service"), u("135", "WCHR"),
-  u("250", "Transp. from A/P to Hotel and V.V"),
+  u("100", "LOAD SHEET."), u("101", "AIR STARTER - NORMAL BODY-"), u("102", "AIR STARTER - WIDE BODY-"), u("103", "TOILET SERVICE"),
+  u("104", "WATER SERVICE"), u("105", "CHOCKS"), u("106", "MARSHALLING"), u("107", "TOWING A/C - NORMAL BODY-"),
+  u("108", "TOWING A/C - WIDE BODY-"), u("109", "PUSH BACK - NORMAL BODY-"), u("110", "PUSH BACK - WIDE BODY-"),
+  u("111", "CHNGE OF HEAD REST UP To 100 PAX."), u("112", "CHNGE OF HEAD REST UP To 200 PAX."), u("113", "CHNGE OF HEAD REST OVER 200 PAX."),
+  u("114", "INT. A/C CLEAN - UP To 100 PAX."), u("115", "INT. A/C CLEAN - UP To 200 PAX."), u("116", "INT. A/C CLEAN - OVER 200 PAX."),
+  u("117", "BAGGAGE ID - UP TO 100 PAX."), u("118", "BAGGAGE ID - UP TO 200 PAX."), u("119", "BAGGAGE ID - OVER 200 PAX."),
+  u("120", "PASSENGER TRANSPO PER TRIP"), u("121", "CREW/VIP/F. CLASS TRANSPO."), u("123", "START UP COMMUNICATION WITH HEAD SET"),
+  u("124", "CATERING HIGH-LIFT"), u("126", "CAT. CHNGE BELLY / CABIN OR V.V"), u("127", "HANDICAPPED VEHICLE"),
+  u("128", "PREP. /DEL. ATC FLT PLN./FORECAST/NOTAMS"), u("131", "FIRE BRIGADE"), u("133", "SECURITY SERVICE"), u("135", "WCHR."),
+  u("250", "TRANSP. FROM A/P TO HTL AND V.V"),
 ];
 const EAS_HOUR: WorkOrderItem[] = [
-  u("201", "Loading Platform L. Deck"), u("202", "Loading Platform U. Deck"), u("203", "Air Conditioning Unit - Normal Body"),
-  u("2031", "Air Conditioning Unit - Wide Body"), u("204", "Ground Power (N. Body)"), u("2041", "Ground Power (W. Body)"),
-  u("205", "Conveyor Belt"), u("206", "Passenger Steps - Normal Body"), u("207", "Passenger Steps - Wide Body"),
-  u("208", "Tractor (Arr.)"), u("2081", "Tractor (Dep.)"), u("209", "Forklift 3 Tons"), u("210", "Forklift 20 Tons"),
-  u("211", "Pallet Dolly (Arr.)"), u("2111", "Pallet Dolly (Dep.)"), u("212", "Pallet Dolly 20 F (Arr.)"), u("2121", "Pallet Dolly 20 F (Dep.)"),
-  u("213", "Container Dolly (Arr.)"), u("2131", "Container Dolly (Dep.)"), u("214", "Baggage Carts (Arr.)"), u("2141", "Baggage Carts (Dep.)"),
-  u("215", "Employee"), u("216", "Skilled Worker"), u("217", "Semi Skilled Worker (Arr.)"), u("2171", "Semi Skilled Worker (Dep.)"),
-  u("2172", "Semi Skilled Worker (Ramp)"), u("218", "Mini Van including Driver (Arr.)"), u("2181", "Mini Van including Driver (Dep.)"),
+  u("201", "LOADING PLATFORM L. DECK"), u("202", "LOADING PLATFORM U. DECK"), u("203", "AIR CONDITIONING UNIT - NORMAL BODY"),
+  u("2031", "AIR CONDITIONING UNIT - WIDE BODY"), u("204", "GROUND POWER (N. BODY)"), u("2041", "GROUND POWER (W. BODY)"),
+  u("205", "CONVEYOR BELT"), u("206", "PASSENGER STEPS - NORMAL BODY"), u("2061", ""), u("207", "PASSENGER STEPS - WIDE BODY"), u("2071", ""),
+  u("208", "TRACTOR (ARR.)"), u("2081", "TRACTOR (DEP.)"), u("209", "FORKLIFT 3 TONS"), u("210", "FORKLIFT 20 TONS"),
+  u("211", "PALLET DOLLY (ARR.)"), u("2111", "PALLET DOLLY (DEP.)"), u("212", "PALLET DOLLY 20 F (ARR.)"), u("2121", "PALLET DOLLY 20 F (DEP.)"),
+  u("213", "CONTAINER DOLLY (ARR.)"), u("2131", "CONTAINER DOLLY (DEP.)"), u("214", "BAGGAGE CARTS (ARR.)"), u("2141", "BAGGAGE CARTS (DEP.)"),
+  u("215", "EMPLOYEE"), u("216", "SKILLED WORKER"), u("217", "SEMI SKILLED WORKER (ARR.)"), u("2171", "SEMI SKILLED WORKER (DEP.)"),
+  u("2172", "SEMI SKILLED WORKER (RAMP.)"), u("218", "MINI VAN INCLUDING DRIVER (ARR.)"), { code: "", key: "218D", name: "MINI VAN INCLUDING DRIVER (DEP.)" },
 ];
 const EMAAS_UNIT: WorkOrderItem[] = [
-  ...EAS_UNIT.filter(i => !["100", "131", "133", "135"].includes(i.code)),
-  u("141", "Wheel Chair"), u("251", "ATC Flt Plan and Met Folder"),
+  u("101", "AIR STARTER- NORMAL BODY-"), u("102", "AIR STARTER -WIDE BODY-"), u("103", "TOILET SERVICE"), u("104", "WATER SERVICE"),
+  u("105", "CHOCKS"), u("106", "MARSHALLING"), u("107", "TOWING A/C -NORMAL BODY-"), u("108", "TOWING A/C - WIDE BODY-"),
+  u("109", "PUSH BACK - NORMAL BODY-"), u("110", "PUSH BACK - WIDE BODY-"), u("111", "CHNGE OF HEAD REST UP 100 PAX."),
+  u("112", "CHNGE OF HEAD REST UP 200 PAX."), u("113", "CHNGE OF HEAD REST OVER 200 PAX."), u("114", "INT. A/C CLEAN- UP 100 PAX."),
+  u("115", "INT. A/C CLEAN- UP 200 PAX."), u("116", "INT. A/C CLEAN- OVER 200 PAX"), u("117", "BAGGAGE ID - UP TO 100 PAX -"),
+  u("118", "BAGGAGE ID - UP TO 200 PAX -"), u("119", "BAGGAGE ID - OVER 200 PAX -"), u("120", "PASSENGER TRANSP O PER TRIP"),
+  u("121", "CREW/VIP/F.CLASS TRANSP."), u("123", "START UP COMMUNICATION WITH HEAD SET"), u("124", "CATERING HIGH-LIFT"),
+  u("126", "CAT. CHNGE BELLY / CABIN OR V.V"), u("127", "HANDICAPPED VEHICLE"), u("128", "PREP./DEL.ATC FLT PLN./FORECAST/NOTAMS"),
+  u("141", "WHEEL CHAIR"), u("250", "TRANSP.FROM A/P TO HTL AND V.V"), u("251", "ATC FLT PLAN AND MET FOLDER"),
 ];
 const EMAAS_HOUR: WorkOrderItem[] = [
-  u("201", "Loading Platform L. Deck"), u("202", "Loading Platform U. Deck"), u("203", "Air Conditioning Unit Normal Body"),
-  u("2031", "Air Conditioning Unit Wide Body"), u("204", "Ground Power Unit"), u("205", "Conveyor Belt"), u("206", "Passenger Steps"),
-  u("208", "Tractor"), u("209", "Forklift 3 Tons"), u("211", "Pallet Dolly"), u("213", "Container Dolly"), u("214", "Baggage Carts"),
-  u("215", "Employee"), u("216", "Skilled Worker"), u("217", "Semi Skilled Worker"), u("218", "Mini Van including Driver"),
-  u("253", "Maint. Steps"), u("254", "DCS & Departure Fees"),
+  u("201", "LOADING PLATFORM L. DECK"), u("202", "LOADING PLATFORM U. DECK"), u("203", "AIRCONDITIONING UNIT NORMAL BODY"),
+  u("2031", "AIRCONDITIONING UNIT WIDE BODY"), u("204", "GROUND POWER UNIT"), u("205", "CONVEYOR BELT"), u("206", "PASSENGER STEPS"),
+  u("208", "TRACTOR"), u("209", "FORKLIFT 3 TONS"), u("211", "PALLET DOLLY"), u("213", "CONTAINER DOLLY"), u("214", "BAGGAGE CARTS"),
+  u("215", "EMPLOYEE"), u("216", "SKILLED WORKER"), u("217", "SEMI SKILLED WORKER"), u("218", "MINI VAN INCLUDING DRIVER"),
+  u("253", "MAINT. STEPS"), u("254", "DCS & Departure fees"),
 ];
 
 export function sectionsForTemplate(t: WorkOrderTemplate): WorkOrderSection[] {

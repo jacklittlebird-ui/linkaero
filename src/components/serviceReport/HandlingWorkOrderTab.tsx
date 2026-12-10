@@ -1,7 +1,10 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import {
-  HANDLING_PROVIDERS, allowedHandlingProviders, sectionsForTemplate, emptyWorkOrder,
+  HANDLING_PROVIDERS, allowedHandlingProviders, sectionsForTemplate, emptyWorkOrder, itemKey,
   type HandlingWorkOrder, type HandlingProviderId, type WorkOrderLine,
 } from "@/lib/handlingWorkOrders";
 
@@ -54,14 +57,15 @@ const chargeNoteHeader = (company: string) => [
   { key: "handling", label: "Handling", options: ["Turnaround (TA)", "Transit (TR)"] },
   { key: "ramp_officer", label: "Ramp Officer" },
   { key: "head_loader", label: "Head Loader" },
+  { key: "del", label: "Del." },
   { key: "position", label: "Position" },
   { key: "gate", label: "Gate" },
   { key: "pax_in", label: "Pax In" },
   { key: "pax_out", label: "Pax Out" },
   { key: "pax_transit", label: "Transit Pax" },
   { key: "remarks", label: "Remarks" },
-  { key: "ramp_agent", label: `${company} Ramp Agent` },
-  { key: "ramp_supervisor", label: `${company} Ramp Supervisor` },
+  { key: "ramp_agent", label: `Signature of ${company} Ramp Agent` },
+  { key: "ramp_supervisor", label: `Signature of ${company} Ramp Supervisor` },
   { key: "airline_rep", label: "Airline Rep." },
 ] as { key: string; label: string; options?: string[] }[];
 
@@ -91,9 +95,48 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
 
   const cls = readOnly ? readOnlyCls : inputCls;
 
+  const [usedOnly, setUsedOnly] = useState(false);
+  const lineCells = (key: string, name: string, perHour: boolean, td = "py-1 pe-2") => {
+    const line = wo.lines[key] || {};
+    return (
+      <>
+        <td className={td}><input aria-label={`${name} quantity`} className={cls} readOnly={readOnly} inputMode="numeric" value={line.qty || ""} onChange={e => setLine(key, { qty: e.target.value.replace(/[^0-9.]/g, "") })} /></td>
+        {perHour && <>
+          <td className={td}><input aria-label={`${name} from`} dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={line.from || ""} onChange={e => setLine(key, { from: maskTime(e.target.value) })} /></td>
+          <td className={td}><input aria-label={`${name} to`} dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={line.to || ""} onChange={e => setLine(key, { to: maskTime(e.target.value) })} /></td>
+        </>}
+      </>
+    );
+  };
+  const otherCells = (o: HandlingWorkOrder["others"][number], i: number, perHour: boolean, td = "py-1 pe-2") => (
+    <>
+      <td className={td + " text-muted-foreground"}>Other</td>
+      <td className={td}><input aria-label="Other service name" className={cls} readOnly={readOnly} value={o.name} onChange={e => setOther(i, { name: e.target.value })} /></td>
+      <td className={td}><input aria-label="Other service quantity" className={cls} readOnly={readOnly} value={o.qty || ""} onChange={e => setOther(i, { qty: e.target.value.replace(/[^0-9.]/g, "") })} /></td>
+      {perHour && <>
+        <td className={td}><input aria-label="Other service from" dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={o.from || ""} onChange={e => setOther(i, { from: maskTime(e.target.value) })} /></td>
+        <td className={td}><input aria-label="Other service to" dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={o.to || ""} onChange={e => setOther(i, { to: maskTime(e.target.value) })} /></td>
+      </>}
+    </>
+  );
+  const otherRow = (o: HandlingWorkOrder["others"][number], i: number, perHour: boolean) => (
+    <tr key={`o${i}`} className="border-b last:border-0">
+      <td className="py-1 pe-2"><input aria-label="Other service name" className={cls} readOnly={readOnly} value={o.name} onChange={e => setOther(i, { name: e.target.value })} /></td>
+      <td className="py-1 pe-2"><input aria-label="Other service quantity" className={cls} readOnly={readOnly} value={o.qty || ""} onChange={e => setOther(i, { qty: e.target.value.replace(/[^0-9.]/g, "") })} /></td>
+      {perHour && <>
+        <td className="py-1 pe-2"><input aria-label="Other service from" dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={o.from || ""} onChange={e => setOther(i, { from: maskTime(e.target.value) })} /></td>
+        <td className="py-1"><input aria-label="Other service to" dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={o.to || ""} onChange={e => setOther(i, { to: maskTime(e.target.value) })} /></td>
+      </>}
+    </tr>
+  );
+  const addOther = (section: string, label = "+ Add other service") => readOnly ? null : (
+    <button type="button" className="mt-2 text-xs text-primary hover:underline"
+      onClick={() => onChange({ ...wo, others: [...wo.others, { section, name: "" }] })}>{label}</button>
+  );
+
   return (
     <div className="space-y-4">
-      <div className="bg-card border rounded-lg p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="sticky -top-6 z-10 bg-card border rounded-lg p-4 grid grid-cols-1 md:grid-cols-4 gap-3 shadow-sm">
         <Field label="Service Provider">
           <select
             className={cls}
@@ -109,6 +152,12 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
         <div className="text-xs text-muted-foreground self-end pb-2">
           {allowed.length === 1 && allowed[0] === "emaas" ? "Marsa Alam flights are handled by EMAAS." : "Costs will be added at a later stage."}
         </div>
+        {provider && (
+          <label className="flex items-center gap-2 text-sm self-end pb-2">
+            <Switch checked={usedOnly} onCheckedChange={setUsedOnly} aria-label="Show used only" />
+            Show used only
+          </label>
+        )}
       </div>
 
       {provider && (
@@ -133,61 +182,85 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
             </div>
           </div>
 
-          {sections.map(sec => {
+          {provider.template === "egyptair" ? sections.map((sec, si) => {
             const others = wo.others.map((o, i) => ({ o, i })).filter(x => x.o.section === sec.key);
+            const items = sec.items.filter(it => !usedOnly || !!wo.lines[`${sec.key}:${itemKey(it)}`]?.qty);
             return (
-              <div key={sec.key} className="bg-card border rounded-lg p-4">
-                <h3 className="text-sm font-semibold mb-3">{sec.title}</h3>
+              <Collapsible key={sec.key} defaultOpen={si === 0} className="bg-card border rounded-lg">
+                <CollapsibleTrigger className="w-full flex items-center justify-between p-4 text-sm font-semibold group">
+                  {sec.title}
+                  <ChevronDown size={16} className="transition-transform group-data-[state=open]:rotate-180" />
+                </CollapsibleTrigger>
+                <CollapsibleContent className="px-4 pb-4">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-xs text-muted-foreground border-b">
+                          <th className="text-start py-1.5">Service</th>
+                          <th className="text-start py-1.5 w-20">Qty</th>
+                          {sec.perHour && <><th className="text-start py-1.5 w-24">From</th><th className="text-start py-1.5 w-24">To</th></>}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {items.map(item => {
+                          const key = `${sec.key}:${itemKey(item)}`;
+                          return <tr key={key} className="border-b last:border-0"><td className="py-1">{item.name}</td>{lineCells(key, item.name, sec.perHour)}</tr>;
+                        })}
+                        {others.map(({ o, i }) => otherRow(o, i, sec.perHour))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {addOther(sec.key)}
+                </CollapsibleContent>
+              </Collapsible>
+            );
+          }) : (() => {
+            const [unitSec, hourSec] = sections;
+            const unitItems = unitSec.items.filter(it => !usedOnly || !!wo.lines[`unit:${itemKey(it)}`]?.qty);
+            const hourItems = hourSec.items.filter(it => !usedOnly || !!wo.lines[`hour:${itemKey(it)}`]?.qty);
+            const rows = Math.max(unitItems.length, hourItems.length);
+            const unitOthers = wo.others.map((o, i) => ({ o, i })).filter(x => x.o.section === "unit");
+            const hourOthers = wo.others.map((o, i) => ({ o, i })).filter(x => x.o.section === "hour");
+            const otherRows = Math.max(unitOthers.length, hourOthers.length);
+            const th = "border px-2 py-1.5 text-xs font-semibold text-start";
+            const td = "border px-2 py-1";
+            return (
+              <div className="bg-card border rounded-lg p-4">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-xs border-collapse">
                     <thead>
-                      <tr className="text-xs text-muted-foreground border-b">
-                        <th className="text-start py-1.5 w-16">Code</th>
-                        <th className="text-start py-1.5">Service</th>
-                        <th className="text-start py-1.5 w-20">Qty</th>
-                        {sec.perHour && <><th className="text-start py-1.5 w-24">From</th><th className="text-start py-1.5 w-24">To</th></>}
+                      <tr><th colSpan={3} className={th}>Service Requested Per Unit</th><th colSpan={5} className={th}>Service Requested Per Hour</th></tr>
+                      <tr>
+                        <th className={th + " w-14"}>Code</th><th className={th}>Service Name</th><th className={th + " w-16"}>QTY.</th>
+                        <th className={th + " w-14"}>Code</th><th className={th}>Service Name</th><th className={th + " w-16"}>QTY.</th><th className={th + " w-20"}>From</th><th className={th + " w-20"}>To</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {sec.items.map(item => {
-                        const key = `${sec.key}:${item.code}`;
-                        const line = wo.lines[key] || {};
-                        const used = !!line.qty;
+                      {Array.from({ length: rows }).map((_, r) => {
+                        const a = unitItems[r]; const b = hourItems[r];
                         return (
-                          <tr key={key} className={"border-b last:border-0 " + (used ? "bg-primary/5" : "")}>
-                            <td className="py-1 text-muted-foreground" dir="ltr">{item.code.replace(/^[A-Z]/, "")}</td>
-                            <td className="py-1">{item.name}</td>
-                            <td className="py-1 pe-2"><input aria-label={`${item.name} quantity`} className={cls} readOnly={readOnly} inputMode="numeric" value={line.qty || ""} onChange={e => setLine(key, { qty: e.target.value.replace(/[^0-9.]/g, "") })} /></td>
-                            {sec.perHour && <>
-                              <td className="py-1 pe-2"><input aria-label={`${item.name} from`} dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={line.from || ""} onChange={e => setLine(key, { from: maskTime(e.target.value) })} /></td>
-                              <td className="py-1"><input aria-label={`${item.name} to`} dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={line.to || ""} onChange={e => setLine(key, { to: maskTime(e.target.value) })} /></td>
-                            </>}
+                          <tr key={r}>
+                            {a ? <><td className={td} dir="ltr">{a.code}</td><td className={td}>{a.name}</td>{lineCells(`unit:${itemKey(a)}`, a.name, false, td)}</> : <td colSpan={3} className={td} />}
+                            {b ? <><td className={td} dir="ltr">{b.code}</td><td className={td}>{b.name}</td>{lineCells(`hour:${itemKey(b)}`, b.name || b.code, true, td)}</> : <td colSpan={5} className={td} />}
                           </tr>
                         );
                       })}
-                      {others.map(({ o, i }) => (
-                        <tr key={`o${i}`} className="border-b last:border-0">
-                          <td className="py-1 text-muted-foreground">Other</td>
-                          <td className="py-1 pe-2"><input aria-label="Other service name" className={cls} readOnly={readOnly} value={o.name} onChange={e => setOther(i, { name: e.target.value })} /></td>
-                          <td className="py-1 pe-2"><input aria-label="Other service quantity" className={cls} readOnly={readOnly} value={o.qty || ""} onChange={e => setOther(i, { qty: e.target.value.replace(/[^0-9.]/g, "") })} /></td>
-                          {sec.perHour && <>
-                            <td className="py-1 pe-2"><input aria-label="Other service from" dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={o.from || ""} onChange={e => setOther(i, { from: maskTime(e.target.value) })} /></td>
-                            <td className="py-1"><input aria-label="Other service to" dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={o.to || ""} onChange={e => setOther(i, { to: maskTime(e.target.value) })} /></td>
-                          </>}
-                        </tr>
-                      ))}
+                      {Array.from({ length: otherRows }).map((_, r) => {
+                        const a = unitOthers[r]; const b = hourOthers[r];
+                        return (
+                          <tr key={`o${r}`}>
+                            {a ? otherCells(a.o, a.i, false, td) : <td colSpan={3} className={td} />}
+                            {b ? otherCells(b.o, b.i, true, td) : <td colSpan={5} className={td} />}
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
-                {!readOnly && (
-                  <button type="button" className="mt-2 text-xs text-primary hover:underline"
-                    onClick={() => onChange({ ...wo, others: [...wo.others, { section: sec.key, name: "" }] })}>
-                    + Add other service
-                  </button>
-                )}
+                <div className="flex gap-4">{addOther("unit", "+ Add other per-unit service")}{addOther("hour", "+ Add other per-hour service")}</div>
               </div>
             );
-          })}
+          })()}
         </>
       )}
     </div>
