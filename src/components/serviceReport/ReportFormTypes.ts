@@ -1,3 +1,4 @@
+import type { HandlingWorkOrder } from "@/lib/handlingWorkOrders";
 import { Constants } from "@/integrations/supabase/types";
 
 const handlingTypes = Constants.public.Enums.handling_type;
@@ -129,15 +130,17 @@ export interface ReportFormData {
   reviewedBy: string;
   reviewedAt: string | null;
   createdVia?: string;
+  handlingWorkOrder?: HandlingWorkOrder;
 }
 
-export type ReportTab = "flight" | "passengers" | "timing" | "civil-aviation" | "catering" | "hotac" | "fuel-handling";
+export type ReportTab = "flight" | "passengers" | "timing" | "civil-aviation" | "handling" | "catering" | "hotac" | "fuel-handling";
 
 export const REPORT_TABS: { key: ReportTab; label: string }[] = [
   { key: "flight", label: "Flight Info" },
   { key: "passengers", label: "Passengers" },
   { key: "timing", label: "Timing" },
   { key: "civil-aviation", label: "Civil Aviation" },
+  { key: "handling", label: "Handling" },
   { key: "catering", label: "Catering" },
   { key: "hotac", label: "HOTAC" },
   { key: "fuel-handling", label: "Fuel & Handling" },

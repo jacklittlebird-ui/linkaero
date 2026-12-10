@@ -1,3 +1,4 @@
+import { parseWorkOrder } from "@/lib/handlingWorkOrders";
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { TablePagination, usePagination } from "@/components/ui/table-pagination";
 import {
@@ -166,6 +167,7 @@ function dbToForm(row: any, delaysByReport: Map<string, any[]>): ReportFormData 
     reviewedBy: row.reviewed_by || "",
     reviewedAt: row.reviewed_at || null,
     createdVia: row.created_via || row.createdVia || "",
+    handlingWorkOrder: parseWorkOrder(row.handling_work_order),
   };
 }
 
@@ -215,6 +217,7 @@ function formToDb(data: Partial<ReportFormData>) {
     project_tags: data.projectTags || "",
     check_in_system: data.checkInSystem || "",
     performed_by: data.performedBy || "Link Egypt",
+    handling_work_order: (data.handlingWorkOrder?.provider ? data.handlingWorkOrder : null) as any,
     civil_aviation_fee: data.civilAviationFee || 0,
     handling_fee: data.handlingFee || 0,
     airport_charge: data.airportCharge || 0,
@@ -1070,7 +1073,7 @@ function HandlingServiceReportContent() {
       return { __masterSyncError: masterSync.error } as any;
     },
     onSuccess: (res: any) => {
-      queryClient.invalidateQueries({ queryKey: ["service_reports"] }); queryClient.invalidateQueries({ queryKey: ["v_service_report_with_flight"] });
+      queryClient.invalidateQueries({ queryKey: ["service_reports"] }); queryClient.invalidateQueries({ queryKey: ["v_service_report_with_flight"] }); queryClient.invalidateQueries({ queryKey: ["service_report_handling_work_order"] });
       queryClient.invalidateQueries({ queryKey: ["service_report_delays"] });
       queryClient.invalidateQueries({ queryKey: ["flight_schedules"] });
       queryClient.invalidateQueries({ queryKey: ["v_dispatch_with_flight"] });

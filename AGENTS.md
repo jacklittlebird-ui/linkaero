@@ -26,3 +26,4 @@
 - Resolve the root landing page from the hydrated active channel, and share the welcome banner between operational home pages; this avoids a main-dashboard flash for Treasury and keeps greeting, clock and background selection consistent.
 - Changing a flight's airline relinks its security dispatches to the new airline's contract and clears uninvoiced saved charges (DB trigger); stale contracts must never price a flight.
 - Meeza card funding is a movement kind inside the ordinary treasury payment (PAY serial); Meeza card payments use the same payment form with their own MZA serial, assigned server-side from the cash account kind.
+- Handling service-report work orders live in service_reports.handling_work_order (JSON) and provider eligibility in src/lib/handlingWorkOrders.ts; the form loads that column from the base table because the frozen flight view predates it.

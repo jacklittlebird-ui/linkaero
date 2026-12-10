@@ -24,6 +24,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import HandlingWorkOrderTab from "./HandlingWorkOrderTab";
+import { parseWorkOrder } from "@/lib/handlingWorkOrders";
 
 const handlingTypes = Constants.public.Enums.handling_type;
 const currencyOptions = ["USD", "EUR", "EGP"] as const;
@@ -274,6 +276,7 @@ const tabIcons: Record<ReportTab, React.ReactNode> = {
   "passengers": <Users size={14} />,
   "timing": <Clock size={14} />,
   "civil-aviation": <DollarSign size={14} />,
+  "handling": <Plane size={14} />,
   "catering": <UtensilsCrossed size={14} />,
   "hotac": <BedDouble size={14} />,
   "fuel-handling": <Fuel size={14} />,
@@ -296,6 +299,22 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockedStationName]);
   const [activeTab, setActiveTab] = useState<ReportTab>("flight");
+  // The flight-joined view predates handling_work_order, so load it from the report row directly.
+  const { data: storedWorkOrder } = useQuery({
+    queryKey: ["service_report_handling_work_order", data.id],
+    enabled: !!data.id,
+    queryFn: async () => {
+      const { data: row, error } = await supabase.from("service_reports").select("handling_work_order").eq("id", data.id!).maybeSingle();
+      if (error) throw error;
+      return row?.handling_work_order ?? null;
+    },
+  });
+  useEffect(() => {
+    if (storedWorkOrder && !data.handlingWorkOrder?.provider) {
+      onChange({ ...data, handlingWorkOrder: parseWorkOrder(storedWorkOrder) });
+    }
+  }, [storedWorkOrder]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const [reviewComment, setReviewComment] = useState<string>(data.reviewComment || "");
 
   type DelayCodeRow = { id: string; code: string; description: string; category: string; responsible: string; impact_level: string; avg_minutes: number; active: boolean };
@@ -839,6 +858,16 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                 </div>
               </Section>
             </div>
+          )}
+
+          {activeTab === "handling" && (
+            <HandlingWorkOrderTab
+              value={data.handlingWorkOrder}
+              onChange={v => onChange({ ...data, handlingWorkOrder: v })}
+              station={data.station || ""}
+              isMilitaryFlight={data.skdType === "Military"}
+              readOnly={isLocked}
+            />
           )}
 
           {activeTab === "catering" && (
