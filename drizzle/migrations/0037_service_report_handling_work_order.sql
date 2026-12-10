@@ -1,0 +1,1 @@
+ALTER TABLE public.service_reports ADD COLUMN IF NOT EXISTS handling_work_order jsonb;

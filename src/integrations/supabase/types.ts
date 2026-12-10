@@ -10459,6 +10459,7 @@ export type Database = {
           ground_time: string | null
           handling_fee: number
           handling_type: Database["public"]["Enums"]["handling_type"]
+          handling_work_order: Json | null
           hotac_charge: number
           housing_charge: number
           housing_days: number
@@ -10526,6 +10527,7 @@ export type Database = {
           ground_time?: string | null
           handling_fee?: number
           handling_type?: Database["public"]["Enums"]["handling_type"]
+          handling_work_order?: Json | null
           hotac_charge?: number
           housing_charge?: number
           housing_days?: number
@@ -10592,6 +10594,7 @@ export type Database = {
           ground_time?: string | null
           handling_fee?: number
           handling_type?: Database["public"]["Enums"]["handling_type"]
+          handling_work_order?: Json | null
           hotac_charge?: number
           housing_charge?: number
           housing_days?: number
