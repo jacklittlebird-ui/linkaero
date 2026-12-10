@@ -96,24 +96,37 @@ const EAS_HOUR: WorkOrderItem[] = [
   u("215", "EMPLOYEE"), u("216", "SKILLED WORKER"), u("217", "SEMI SKILLED WORKER (ARR.)"), u("2171", "SEMI SKILLED WORKER (DEP.)"),
   u("2172", "SEMI SKILLED WORKER (RAMP.)"), u("218", "MINI VAN INCLUDING DRIVER (ARR.)"), { code: "", key: "218D", name: "MINI VAN INCLUDING DRIVER (DEP.)" },
 ];
-const EMAAS_UNIT: WorkOrderItem[] = [
-  u("101", "AIR STARTER- NORMAL BODY-"), u("102", "AIR STARTER -WIDE BODY-"), u("103", "TOILET SERVICE"), u("104", "WATER SERVICE"),
-  u("105", "CHOCKS"), u("106", "MARSHALLING"), u("107", "TOWING A/C -NORMAL BODY-"), u("108", "TOWING A/C - WIDE BODY-"),
-  u("109", "PUSH BACK - NORMAL BODY-"), u("110", "PUSH BACK - WIDE BODY-"), u("111", "CHNGE OF HEAD REST UP 100 PAX."),
-  u("112", "CHNGE OF HEAD REST UP 200 PAX."), u("113", "CHNGE OF HEAD REST OVER 200 PAX."), u("114", "INT. A/C CLEAN- UP 100 PAX."),
-  u("115", "INT. A/C CLEAN- UP 200 PAX."), u("116", "INT. A/C CLEAN- OVER 200 PAX"), u("117", "BAGGAGE ID - UP TO 100 PAX -"),
-  u("118", "BAGGAGE ID - UP TO 200 PAX -"), u("119", "BAGGAGE ID - OVER 200 PAX -"), u("120", "PASSENGER TRANSP O PER TRIP"),
-  u("121", "CREW/VIP/F.CLASS TRANSP."), u("123", "START UP COMMUNICATION WITH HEAD SET"), u("124", "CATERING HIGH-LIFT"),
-  u("126", "CAT. CHNGE BELLY / CABIN OR V.V"), u("127", "HANDICAPPED VEHICLE"), u("128", "PREP./DEL.ATC FLT PLN./FORECAST/NOTAMS"),
-  u("141", "WHEEL CHAIR"), u("250", "TRANSP.FROM A/P TO HTL AND V.V"), u("251", "ATC FLT PLAN AND MET FOLDER"),
-];
-const EMAAS_HOUR: WorkOrderItem[] = [
-  u("201", "LOADING PLATFORM L. DECK"), u("202", "LOADING PLATFORM U. DECK"), u("203", "AIRCONDITIONING UNIT NORMAL BODY"),
-  u("2031", "AIRCONDITIONING UNIT WIDE BODY"), u("204", "GROUND POWER UNIT"), u("205", "CONVEYOR BELT"), u("206", "PASSENGER STEPS"),
-  u("208", "TRACTOR"), u("209", "FORKLIFT 3 TONS"), u("211", "PALLET DOLLY"), u("213", "CONTAINER DOLLY"), u("214", "BAGGAGE CARTS"),
-  u("215", "EMPLOYEE"), u("216", "SKILLED WORKER"), u("217", "SEMI SKILLED WORKER"), u("218", "MINI VAN INCLUDING DRIVER"),
-  u("253", "MAINT. STEPS"), u("254", "DCS & Departure fees"),
-];
+// EMAAS charge note (RMF): rows exactly as printed; repeated rows get their own key.
+const rep = (rows: [string, string][]): WorkOrderItem[] => {
+  const seen: Record<string, number> = {};
+  return rows.map(([code, name]) => {
+    const n = (seen[code] = (seen[code] || 0) + 1);
+    return n === 1 ? u(code, name) : { code, key: `${code}-${n}`, name };
+  });
+};
+const EMAAS_UNIT: WorkOrderItem[] = rep([
+  ["101", "AIR STARTER- NORMAL BODY-"], ["102", "AIR STARTER -WIDE BODY-"], ["103", "TOILET SERVICE"], ["104", "WATER SERVICE"],
+  ["105", "CHOCKS"], ["106", "MARSHALLING"], ["107", "TOWING A/C -NORMAL BODY-"], ["108", "TOWING A/C - WIDE BODY-"],
+  ["109", "PUSH BACK - NORMAL BODY-"], ["110", "PUSH BACK - WIDE BODY-"], ["111", "CHNGE OF HEAD REST UP 100 PAX."],
+  ["112", "CHNGE OF HEAD REST UP 200 PAX."], ["113", "CHNGE OF HEAD REST OVER 200 PAX."], ["114", "INT. A/C CLEAN- UP 100 PAX."],
+  ["115", "INT. A/C CLEAN- UP 200 PAX."], ["116", "INT. A/C CLEAN- OVER 200 PAX"], ["117", "BAGGAGE ID - UP TO 100 PAX -"],
+  ["118", "BAGGAGE ID - UP TO 200 PAX -"], ["119", "BAGGAGE ID - OVER 200 PAX -"], ["120", "PASSENGER TRANSP O PER TRIP"],
+  ["120", "PASSENGER TRANSP O PER TRIP"], ["120", "PASSENGER TRANSP O PER TRIP"],
+  ["121", "CREW/VIP/F.CLASS TRANSP."], ["123", "START UP COMMUNICATION WITH HEAD SET"], ["124", "CATERING HIGH-LIFT"],
+  ["126", "CAT. CHNGE BELLY / CABIN OR V.V"], ["127", "HANDICAPPED VEHICLE"], ["128", "PREP./DEL.ATC FLT PLN./FORECAST/NOTAMS"],
+  ["141", "WHEEL CHAIR"], ["250", "TRANSP.FROM A/P TO HTL AND V.V"], ["251", "ATC FLT PLAN AND MET FOLDER"],
+]);
+const EMAAS_HOUR: WorkOrderItem[] = rep([
+  ["201", "LOADING PLATFORM L. DECK"], ["202", "LOADING PLATFORM U. DECK"], ["203", "AIRCONDITIONING UNIT NORMAL BODY"],
+  ["2031", "AIRCONDITIONING UNIT WIDE BODY"],
+  ["204", "GROUND POWER UNIT"], ["204", "GROUND POWER UNIT"], ["204", "GROUND POWER UNIT"], ["204", "GROUND POWER UNIT"],
+  ["205", "CONVEYOR BELT"], ["205", "CONVEYOR BELT"], ["205", "CONVEYOR BELT"],
+  ["206", "PASSENGER STEPS"], ["206", "PASSENGER STEPS"], ["206", "PASSENGER STEPS"], ["206", "PASSENGER STEPS"],
+  ["208", "TRACTOR"], ["208", "TRACTOR"], ["209", "FORKLIFT 3 TONS"], ["211", "PALLET DOLLY"], ["211", "PALLET DOLLY"],
+  ["213", "CONTAINER DOLLY"], ["214", "BAGGAGE CARTS"], ["214", "BAGGAGE CARTS"], ["215", "EMPLOYEE"], ["216", "SKILLED WORKER"],
+  ["217", "SEMI SKILLED WORKER"], ["217", "SEMI SKILLED WORKER"], ["218", "MINI VAN INCLUDING DRIVER"],
+  ["253", "MAINT. STEPS"], ["254", "DCS & Departure fees"], ["254", "DCS & Departure fees"],
+]);
 
 export function sectionsForTemplate(t: WorkOrderTemplate): WorkOrderSection[] {
   if (t === "egyptair") return EGYPTAIR_SECTIONS;

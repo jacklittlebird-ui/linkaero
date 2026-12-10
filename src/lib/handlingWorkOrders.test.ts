@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { allowedHandlingProviders } from "./handlingWorkOrders";
+import { allowedHandlingProviders, sectionsForTemplate, itemKey } from "./handlingWorkOrders";
 
 describe("allowedHandlingProviders", () => {
   it("Marsa Alam (RMF) is handled only by EMAAS", () => {
@@ -17,5 +17,15 @@ describe("allowedHandlingProviders", () => {
   });
   it("civil flight at a military airport is not given ZAS", () => {
     expect(allowedHandlingProviders({ station: "XXX", isMilitaryFlight: false, militaryAirports: ["XXX"] })).toEqual(["egyptair", "eas"]);
+  });
+});
+
+describe("EMAAS work order rows", () => {
+  it("lists repeated printed rows as separate lines", () => {
+    const [unit, hour] = sectionsForTemplate("charge_note_emaas");
+    expect(unit.items.length).toBe(31);
+    expect(hour.items.length).toBe(31);
+    const gpu = hour.items.filter(i => i.code === "204").map(itemKey);
+    expect(gpu).toEqual(["204", "204-2", "204-3", "204-4"]);
   });
 });
