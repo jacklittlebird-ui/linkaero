@@ -3,6 +3,7 @@
 - Treasury overview projects non-void saved voucher movements by configured cash-account pool and counterpart lines; one funding voucher affects each pool once without prematurely posting the ledger.
 - Treasury edits synchronize unposted journals, posted vouchers require reversal rather than direct changes, and private per-user broadcasts invalidate operational views while persistent cashier notices record edits and voids.
 - Collection-cheque voucher approval preserves the linked invoice's unpaid status; this prevents treating an uncleared instrument as collected cash.
+- Supplier collection-cheque validation is shared by the form and its database guard, without customer or invoice requirements; this prevents the screen accepting a cheque that saving rejects.
 - Treasury voucher tabs derive directly from URL search parameters and tab changes preserve other parameters; this keeps sidebar links and browser history synchronized without duplicate tab state.
 - AppLayout's workspace owns desktop intrinsic content width so headers, statistics and wide tables scroll together; mobile keeps viewport width and local table scrolling to prevent clipping.
 - Cash-box options are configured records linked to exact posting accounts in the chart, never chart IDs passed as cash-box IDs; this preserves voucher foreign keys and ledger linkage.

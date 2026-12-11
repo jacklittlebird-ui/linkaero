@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Supplier collection cheques do not require a customer or invoice; issuing bank field saves and reads back, 16 entry tests passed, temporary test voucher removed.
 - [x] Open complete all-history, all-currency details from treasury pool and metric cards; verified cash and custody with saved transactions, seven card dialogs, mobile scrolling and 27 unit tests.
 - [x] Delete all treasury vouchers, custody/advances and their linked journals; removed 33 vouchers, 28 journals and 56 journal lines; database counts and seven card dialogs verified empty after deletion.
 - [x] Display positive cash balances for all currencies and add an all-currencies view without combining monetary totals; positive/zero/negative filtering tests passed and the current empty-positive state verified in the authenticated UI.
