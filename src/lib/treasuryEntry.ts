@@ -5,6 +5,21 @@ export interface SearchableTreasuryAccount {
   name_ar: string | null;
 }
 
+export function isSupplierCollectionCheque(form: { instrument_mode: string; movement_kind: string; party_type: string }) {
+  return form.instrument_mode === "collection_cheques" && (form.movement_kind === "supplier" || form.party_type === "Supplier");
+}
+
+export function collectionChequeReceiptError(form: {
+  instrument_mode: string; movement_kind: string; party_type: string;
+  party_name: string; cheque_no: string; cheque_date: string; on_account: boolean; invoice_id: string;
+}): string | null {
+  if (form.instrument_mode !== "collection_cheques") return null;
+  if (isSupplierCollectionCheque(form)) return form.cheque_no.trim() ? null : "أدخل رقم الشيك";
+  if (!form.party_name.trim() || !form.cheque_no.trim() || !form.cheque_date || (form.movement_kind === "customer" && !form.on_account && !form.invoice_id))
+    return "استلام الشيك يتطلب اسم الطرف ورقم الشيك وتاريخه، والفاتورة ما لم يكن دفعة تحت الحساب";
+  return null;
+}
+
 // One editable description feeds both voucher fields; retain legacy expense-only text.
 export function treasuryVoucherNarrative(description: string, legacyExpenseItem?: string | null) {
   const narrative = description || legacyExpenseItem || "";

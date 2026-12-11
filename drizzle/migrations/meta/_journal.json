@@ -267,6 +267,13 @@
       "when": 1796893478461,
       "tag": "0037_service_report_handling_work_order",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796971445818,
+      "tag": "0038_supplier_collection_cheque_requirements",
+      "breakpoints": true
     }
   ]
 }

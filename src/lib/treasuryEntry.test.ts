@@ -1,11 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { filterTreasuryAccounts, selectTreasuryRate, treasuryRateSide, treasuryTabFromParams, treasuryTabParams, treasuryVoucherNarrative } from "./treasuryEntry";
+import { collectionChequeReceiptError, isSupplierCollectionCheque, filterTreasuryAccounts, selectTreasuryRate, treasuryRateSide, treasuryTabFromParams, treasuryTabParams, treasuryVoucherNarrative } from "./treasuryEntry";
 
 const accounts = [
   { id: "current", code: "12110011", name: "جارى الشريك لينك مصر جنيه", name_ar: "جارى الشريك لينك مصر جنيه" },
   { id: "bank", code: "1201220001", name: "CIB", name_ar: "البنك التجارى الدولى" },
 ];
 describe("treasury entry rules", () => {
+  const supplierCheque = { instrument_mode: "collection_cheques", movement_kind: "supplier", party_type: "Supplier", party_name: "", cheque_no: "CHK-123", cheque_date: "", on_account: false, invoice_id: "" };
+  it("accepts a supplier collection cheque with just its cheque number and no customer or invoice", () => {
+    expect(collectionChequeReceiptError(supplierCheque)).toBeNull();
+    expect(isSupplierCollectionCheque({ ...supplierCheque, movement_kind: "customer" })).toBe(true);
+    expect(isSupplierCollectionCheque({ ...supplierCheque, instrument_mode: "cash" })).toBe(false);
+  });
+  it("requires the cheque number for supplier cheques", () => {
+    expect(collectionChequeReceiptError({ ...supplierCheque, cheque_no: " " })).toBe("أدخل رقم الشيك");
+  });
+  it("retains invoice and customer requirements for customer cheques except on-account invoices", () => {
+    const customer = { ...supplierCheque, movement_kind: "customer", party_type: "Customer", party_name: "عميل", cheque_date: "2026-12-11" };
+    expect(collectionChequeReceiptError(customer)).not.toBeNull();
+    expect(collectionChequeReceiptError({ ...customer, on_account: true })).toBeNull();
+    expect(collectionChequeReceiptError({ ...customer, invoice_id: "invoice-1" })).toBeNull();
+    expect(collectionChequeReceiptError({ ...customer, invoice_id: "invoice-1", party_name: "" })).not.toBeNull();
+  });
   it("keeps the expense item identical to the accounting description for receipts and payments", () => {
     expect(treasuryVoucherNarrative("سداد مصروفات الكهرباء", "بيان قديم مختلف")).toEqual({
       description: "سداد مصروفات الكهرباء", expense_item: "سداد مصروفات الكهرباء",

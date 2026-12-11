@@ -51,7 +51,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { DateInput, CalendarButton } from "@/components/ui/date-input";
 import linkAeroLogo from "@/assets/linkaero-logo.png";
 import { ChevronsUpDown, Check, Pencil, Trash2 } from "lucide-react";
-import { filterTreasuryAccounts, selectTreasuryRate, treasuryTabFromParams, treasuryTabParams, treasuryVoucherNarrative, type TreasuryTab } from "@/lib/treasuryEntry";
+import { collectionChequeReceiptError, isSupplierCollectionCheque, filterTreasuryAccounts, selectTreasuryRate, treasuryTabFromParams, treasuryTabParams, treasuryVoucherNarrative, type TreasuryTab } from "@/lib/treasuryEntry";
 import { costCentresComplete, isOperationalVoucher, type TreasuryPool } from "@/lib/treasuryBalance";
 import { useTreasuryChanges } from "@/hooks/useTreasuryChanges";
 import TreasuryNotices from "@/components/treasury/TreasuryNotices";
@@ -604,8 +604,8 @@ export default function TreasuryVouchersPage() {
       if (!form.cash_account_id && !form.bank_account_id) throw new Error("اختر الخزينة أو الحساب البنكي");
       if (form.instrument_mode !== "cash" && cash.find((c) => c.id === form.cash_account_id)?.treasury_kind !== form.instrument_mode)
         throw new Error("اختر الحساب الثابت الصحيح للسند");
-      if (form.instrument_mode === "collection_cheques" && form.payment_subtype === null && (!form.party_name.trim() || !form.cheque_no.trim() || !form.cheque_date || (form.movement_kind === "customer" && !form.on_account && !form.invoice_id)))
-        throw new Error("استلام الشيك يتطلب اسم الطرف ورقم الشيك وتاريخه، والفاتورة ما لم يكن دفعة تحت الحساب");
+      const chequeError = form.payment_subtype === null ? collectionChequeReceiptError(form) : null;
+      if (chequeError) throw new Error(chequeError);
       if (!form.amount || form.amount <= 0) throw new Error("المبلغ يجب أن يكون أكبر من صفر");
       if (form.payment_subtype === "cost" && !costCentresComplete(form)) throw new Error("سند التكلفة يتطلب العميل / شركة الطيران، المحطة، نوع الخدمة، والمورد");
       if ((form.lines ?? []).length === 0 || (form.lines ?? []).some((l) => !l.account_id))
@@ -620,11 +620,11 @@ export default function TreasuryVouchersPage() {
       if (form.payment_subtype === "cost" && (form.lines ?? []).some((l) => glAccounts.find((a) => a.id === l.account_id)?.code?.startsWith("8"))
         && (!form.flight_no.trim() || !flightIso))
         throw new Error("رقم الرحلة وتاريخها إلزاميان للحسابات التي تبدأ بـ 8");
-      if (form.movement_kind === "customer" && !form.party_name.trim())
+      if (!isSupplierCollectionCheque(form) && form.movement_kind === "customer" && !form.party_name.trim())
         throw new Error("اكتب اسم العميل / Customer name is required");
-      if (form.movement_kind === "customer" && !form.on_account && !form.invoice_id && !form.reference?.trim())
+      if (!isSupplierCollectionCheque(form) && form.movement_kind === "customer" && !form.on_account && !form.invoice_id && !form.reference?.trim())
         throw new Error("اختر الفاتورة المحصلة أو اكتب رقمها أو حدد دفعة تحت الحساب");
-      if (form.movement_kind === "supplier" && !form.on_account && !form.vendor_invoice_id)
+      if (!isSupplierCollectionCheque(form) && form.movement_kind === "supplier" && !form.on_account && !form.vendor_invoice_id)
         throw new Error("اختر فاتورة المورد أو حدد دفعة تحت الحساب");
 
       const isReceipt = form.payment_subtype === null;
@@ -662,8 +662,8 @@ export default function TreasuryVouchersPage() {
         flight_schedule_id: null,
         notes: form.notes || null,
         movement_kind: form.movement_kind || null,
-        invoice_id: !form.on_account && form.movement_kind === "customer" ? form.invoice_id || null : null,
-        vendor_invoice_id: !form.on_account && form.movement_kind === "supplier" ? form.vendor_invoice_id || null : null,
+        invoice_id: !isSupplierCollectionCheque(form) && !form.on_account && form.movement_kind === "customer" ? form.invoice_id || null : null,
+        vendor_invoice_id: !isSupplierCollectionCheque(form) && !form.on_account && form.movement_kind === "supplier" ? form.vendor_invoice_id || null : null,
         on_account: form.on_account,
         status: "draft",
         created_by: user?.id ?? null,
@@ -1393,6 +1393,7 @@ export default function TreasuryVouchersPage() {
                     {(form.payment_subtype === null ? RECEIPT_KINDS : PAYMENT_KINDS).map((k) => (
                       <SelectItem key={k.value} value={k.value}>{k.label}</SelectItem>
                     ))}
+                    {form.payment_subtype === null && form.instrument_mode === "collection_cheques" && <SelectItem value="supplier">استلام من مورد / Supplier</SelectItem>}
                   </SelectContent>
                 </Select>
                 {form.movement_kind === "cash_in_transit" && (
@@ -1405,7 +1406,7 @@ export default function TreasuryVouchersPage() {
               </div>
             )}
 
-            {(form.movement_kind === "customer" || form.movement_kind === "supplier") && (form.payment_subtype === null || isGeneral) && (
+            {!isSupplierCollectionCheque(form) && (form.movement_kind === "customer" || form.movement_kind === "supplier") && (form.payment_subtype === null || isGeneral) && (
               <div className="col-span-2 rounded border p-3 space-y-2">
                 <div className="flex items-center gap-2 text-sm">
                   <Checkbox id="voucher-on-account" checked={form.on_account}
@@ -1524,7 +1525,12 @@ export default function TreasuryVouchersPage() {
 
             <div>
               <Label>نوع الطرف</Label>
-              <Select value={form.party_type} onValueChange={(v) => setForm({ ...form, party_type: v })}>
+              <Select value={form.party_type} onValueChange={(v) => {
+                if (form.instrument_mode === "collection_cheques" && (v === "Supplier" || v === "Customer")) {
+                  setKind(v === "Supplier" ? "supplier" : "customer");
+                  setForm((f) => ({ ...f, party_type: v, party_name: "", reference: "" }));
+                } else setForm({ ...form, party_type: v });
+              }}>
                 <SelectTrigger><SelectValue placeholder="اختر النوع" /></SelectTrigger>
                 <SelectContent>
                   {PARTY_TYPES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
@@ -1532,14 +1538,14 @@ export default function TreasuryVouchersPage() {
               </Select>
             </div>
             <div>
-              <Label>{isCustody || isAdvance ? "المستفيد" : "اسم الطرف"}</Label>
+              <Label>{isSupplierCollectionCheque(form) ? "اسم المورد (اختياري)" : isCustody || isAdvance ? "المستفيد" : "اسم الطرف"}</Label>
               <Input value={form.party_name} onChange={(e) => setForm({ ...form, party_name: e.target.value })} />
             </div>
             <SectionTitle>الخزينة والمبلغ</SectionTitle>
             {form.instrument_mode === "collection_cheques" && <>
               <div><Label>رقم الشيك</Label><Input aria-label="رقم الشيك" value={form.cheque_no} onChange={(e) => setForm({ ...form, cheque_no: e.target.value })} /></div>
               <div><Label>تاريخ الشيك</Label><DateInput value={form.cheque_date} onChange={(e) => setForm({ ...form, cheque_date: e.target.value })} /></div>
-              <div className="col-span-2"><Label>البنك المسحوب عليه</Label><Input value={form.drawn_on_bank} onChange={(e) => setForm({ ...form, drawn_on_bank: e.target.value })} /></div>
+              <div className="col-span-2"><Label htmlFor="cheque-issuing-bank">اسم البنك المُصدر للشيك</Label><Input id="cheque-issuing-bank" value={form.drawn_on_bank} onChange={(e) => setForm({ ...form, drawn_on_bank: e.target.value })} /></div>
             </>}
             <div>
               <Label>الحساب البنكي</Label>
