@@ -37,7 +37,6 @@ export default function TreasuryDailyBoard() {
   const [pool, setPool] = useState<TreasuryPool>("cash");
   const [allCurrencies, setAllCurrencies] = useState(false);
   const [activeView, setActiveView] = useState("overview");
-  const [printOrientation, setPrintOrientation] = useState<"portrait" | "landscape">("portrait");
   const [detail, setDetail] = useState<{ pool: TreasuryPool; kind: TreasuryDetailKind; title: string } | null>(null);
   const [detailCurrency, setDetailCurrency] = useState("all");
   const openDetail = (selectedPool: TreasuryPool, kind: TreasuryDetailKind, title: string) => {
@@ -140,7 +139,7 @@ export default function TreasuryDailyBoard() {
       { title: "بيان سلف الموظفين — HR", head: ["التاريخ", "السند", "الموظف", "السلفة", "المسدد", "المتبقي", "خطة السداد"], body: advances.map((v) => [toDMY(v.voucher_date), v.voucher_no, v.party_name || v.description, fmt(Number(v.amount)), fmt(Number(v.recovered_amount || 0)), fmt(advanceRemaining(v)), v.repayment_plan || "—"]) },
     ],
     pageGroups: [[0], [1, 2]],
-    signatures: ["أمين الخزينة", "المراجع", "رئيس الحسابات", "المدير المالي", "يعتمد،"], orientation: printOrientation });
+    signatures: ["أمين الخزينة", "المراجع", "رئيس الحسابات", "المدير المالي", "يعتمد،"] });
   const doExcel = () => exportTreasuryWorkbook(`treasury-statement-${currency}-${from}_${to}.xlsx`, period, [
     { name: "كشف الحركة", title: "كشف حركة الخزينة", summary, head, body: [["", "", "رصيد أول المدة", "", "", day.opening], ...stRows.map((r) => [r.date, r.no, r.desc, r.inAmt || "", r.outAmt || "", r.bal]), ["", "", "الإجمالي", day.receipts, day.payments, day.cash], ["", "", "معلقات", "", "", day.pending], ["", "", "السلف", "", "", day.advances], ["", "", "الرصيد النهائي", "", "", day.final]] },
     { name: "T-Account", title: "الخزينة — T-Account", head: ["الوارد — التاريخ", "رقم السند", "البيان", "المبلغ", "المنصرف — التاريخ", "رقم السند", "البيان", "المبلغ"], body: [...tRowsRaw, ["", "", "إجمالي الوارد", day.receipts, "", "", "إجمالي المنصرف", day.payments]] },
@@ -193,7 +192,6 @@ export default function TreasuryDailyBoard() {
         </div>
         <div className="flex items-center gap-1">
           <Button size="icon" variant="outline" aria-label="تحديث الأرصدة" title="تحديث الأرصدة" onClick={() => { qc.invalidateQueries({ queryKey: ["treasury_vouchers_board"] }); qc.invalidateQueries({ queryKey: ["treasury_pool_accounts"] }); }}><RefreshCw className="h-4 w-4" /></Button>
-          <Button size="sm" variant="outline" onClick={() => setPrintOrientation((o) => o === "portrait" ? "landscape" : "portrait")} aria-label="اتجاه الورقة" title="اتجاه الورقة عند الطباعة">{printOrientation === "portrait" ? "ورقة طولي" : "ورقة عرضي"}</Button>
           <Button size="icon" variant="outline" onClick={doPrint} disabled={isLoading || !!error || !!accountsError} aria-label="طباعة" title="طباعة"><Printer className="h-4 w-4" /></Button>
           <Button size="icon" variant="outline" onClick={doPrint} disabled={isLoading || !!error || !!accountsError} aria-label="تصدير PDF" title="تصدير PDF"><FileText className="h-4 w-4" /></Button>
           <Button size="icon" variant="outline" onClick={doExcel} disabled={isLoading || !!error || !!accountsError} aria-label="تصدير Excel" title="تصدير Excel"><FileSpreadsheet className="h-4 w-4" /></Button>
