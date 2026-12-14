@@ -137,7 +137,9 @@ export default function TreasuryDailyBoard() {
       { title: "الخزينة — T-Account", head: ["الوارد — التاريخ", "رقم السند", "البيان", "المبلغ", "المنصرف — التاريخ", "رقم السند", "البيان", "المبلغ"], body: tRows, footer: ["", "", "إجمالي الوارد", fmt(day.receipts), "", "", "إجمالي المنصرف", fmt(day.payments)] },
       { title: "بيان المعلقات", head: ["التاريخ", "السند", "البيان", "المبلغ", "الحالة", "المسوّى"], body: pendings.map((v) => [toDMY(v.voucher_date), v.voucher_no, bayan(v), fmt(Number(v.amount)), v.status === "settled" ? "مسوّى" : "نشط", fmt(Number(v.settled_amount || 0))]) },
       { title: "بيان سلف الموظفين — HR", head: ["التاريخ", "السند", "الموظف", "السلفة", "المسدد", "المتبقي", "خطة السداد"], body: advances.map((v) => [toDMY(v.voucher_date), v.voucher_no, v.party_name || v.description, fmt(Number(v.amount)), fmt(Number(v.recovered_amount || 0)), fmt(advanceRemaining(v)), v.repayment_plan || "—"]) },
-    ] });
+    ],
+    pageGroups: [[0], [1, 2]],
+    signatures: ["أمين الخزينة", "المراجع", "رئيس الحسابات", "المدير المالي", "يعتمد،"] });
   const doExcel = () => exportTreasuryWorkbook(`treasury-statement-${currency}-${from}_${to}.xlsx`, period, [
     { name: "كشف الحركة", title: "كشف حركة الخزينة", summary, head, body: [["", "", "رصيد أول المدة", "", "", day.opening], ...stRows.map((r) => [r.date, r.no, r.desc, r.inAmt || "", r.outAmt || "", r.bal]), ["", "", "الإجمالي", day.receipts, day.payments, day.cash], ["", "", "معلقات", "", "", day.pending], ["", "", "السلف", "", "", day.advances], ["", "", "الرصيد النهائي", "", "", day.final]] },
     { name: "T-Account", title: "الخزينة — T-Account", head: ["الوارد — التاريخ", "رقم السند", "البيان", "المبلغ", "المنصرف — التاريخ", "رقم السند", "البيان", "المبلغ"], body: [...tRowsRaw, ["", "", "إجمالي الوارد", day.receipts, "", "", "إجمالي المنصرف", day.payments]] },
