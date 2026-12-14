@@ -130,11 +130,13 @@ export default function TreasuryDailyBoard() {
   const period = `${poolName} — من ${toDMY(from)} إلى ${toDMY(to)} — ${currency}`;
   const summary: [string, string][] = [["رصيد أول المدة", fmt(day.opening)], ["إجمالي وارد", fmt(day.receipts)], ["إجمالي منصرف", fmt(day.payments)], ["رصيد كاش", fmt(day.cash)], ["معلقات", fmt(day.pending)], ["السلف", fmt(day.advances)], ["الرصيد النهائي", fmt(day.final)]];
   const head = ["التاريخ", "رقم الإذن", "البيان", "وارد", "منصرف", "الرصيد"];
-  const doPrint = () => printRtlReport({ title: "كشف حركة الخزينة", subtitle: period, summary, head,
-    body: [["", "", "رصيد أول المدة", "", "", fmt(day.opening)], ...stRows.map((r) => [r.date, r.no, r.desc, r.inAmt ? fmt(r.inAmt) : "", r.outAmt ? fmt(r.outAmt) : "", fmt(r.bal)])],
-    footer: ["", "", "الإجمالي", fmt(day.receipts), fmt(day.payments), fmt(day.cash)],
+  const doPrint = () => printRtlReport({ title: "نظرة عامة على الخزينة", subtitle: period, summary,
+    head: ["الوارد — التاريخ", "رقم السند", "البيان", "المبلغ", "المنصرف — التاريخ", "رقم السند", "البيان", "المبلغ"],
+    body: tRows,
+    footer: ["", "", "إجمالي الوارد", fmt(day.receipts), "", "", "إجمالي المنصرف", fmt(day.payments)],
+    tableTitle: "الخزينة — T-Account",
     sections: [
-      { title: "الخزينة — T-Account", head: ["الوارد — التاريخ", "رقم السند", "البيان", "المبلغ", "المنصرف — التاريخ", "رقم السند", "البيان", "المبلغ"], body: tRows, footer: ["", "", "إجمالي الوارد", fmt(day.receipts), "", "", "إجمالي المنصرف", fmt(day.payments)] },
+      { title: "كشف حركة الخزينة", head, body: [["", "", "رصيد أول المدة", "", "", fmt(day.opening)], ...stRows.map((r) => [r.date, r.no, r.desc, r.inAmt ? fmt(r.inAmt) : "", r.outAmt ? fmt(r.outAmt) : "", fmt(r.bal)])], footer: ["", "", "الإجمالي", fmt(day.receipts), fmt(day.payments), fmt(day.cash)] },
       { title: "بيان المعلقات", head: ["التاريخ", "السند", "البيان", "المبلغ", "الحالة", "المسوّى"], body: pendings.map((v) => [toDMY(v.voucher_date), v.voucher_no, bayan(v), fmt(Number(v.amount)), v.status === "settled" ? "مسوّى" : "نشط", fmt(Number(v.settled_amount || 0))]) },
       { title: "بيان سلف الموظفين — HR", head: ["التاريخ", "السند", "الموظف", "السلفة", "المسدد", "المتبقي", "خطة السداد"], body: advances.map((v) => [toDMY(v.voucher_date), v.voucher_no, v.party_name || v.description, fmt(Number(v.amount)), fmt(Number(v.recovered_amount || 0)), fmt(advanceRemaining(v)), v.repayment_plan || "—"]) },
     ],
