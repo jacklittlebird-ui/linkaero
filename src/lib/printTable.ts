@@ -27,22 +27,22 @@ export function printRtlReport(opts: { title: string; subtitle?: string; summary
     th{background:#eee;color:#000}tfoot td{font-weight:bold;background:#f5f5f5}
     h2{font-size:15px;margin:10px 0 6px} section{margin-top:14px} thead{display:table-header-group} tr{break-inside:avoid}
     .sig{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:bold;background:#fff}
+    table.wrap,table.wrap>tbody>tr>td,table.wrap>tfoot>tr>td{border:0;padding:0;background:#fff;font-weight:normal}table.wrap>tfoot{display:table-footer-group}table.wrap>tfoot td{padding-top:10px}
     .sig div{flex:1;text-align:center}.sig span{display:block;border-bottom:1px solid #000;height:28px;margin:0 6px 4px}
-    @page{margin:${sig ? "10mm 10mm 24mm" : "12mm"};@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-right{content:""}@bottom-center{content:counter(page) " / " counter(pages);font-size:10px}}
+    @page{margin:12mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-right{content:""}@bottom-center{content:counter(page) " / " counter(pages);font-size:10px}}
     @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-      ${sig ? ".sig{position:fixed;bottom:-18mm;left:0;right:0}" : ""}
       body.multi .pg{break-before:page}}
-  </style></head><body>
+  </style></head><body>${sig ? '<table class="wrap"><tbody><tr><td>' : ""}
   <div class="head"><div><h1>${esc(opts.title)}</h1><div>${esc(opts.subtitle ?? "")}</div></div><img src="${window.location.origin}${linkAeroLogo}" /></div>
   <div class="sum">${summary}</div>
   <table><thead><tr>${opts.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>
   <tbody>${opts.body.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody>
   ${opts.footer ? `<tfoot><tr>${opts.footer.map((c) => `<td>${esc(c)}</td>`).join("")}</tr></tfoot>` : ""}</table>
   ${sectionsHtml}
-  ${sigHtml}
+  ${sig ? `</td></tr></tbody><tfoot><tr><td>${sigHtml}</td></tr></tfoot></table>` : ""}
   <script>
     // Measured at portrait width; A4 printable height = 263mm. Orientation is left to the print dialog.
-    const fits=()=>{const h=[...document.body.children].filter(e=>!e.matches('.sig,script')).reduce((a,e)=>a+e.getBoundingClientRect().height,0);return h<=263*96/25.4-10;};
+    const fits=()=>{const h=[...document.body.children].filter(e=>!e.matches('script')).reduce((a,e)=>a+e.getBoundingClientRect().height,0);return h<=263*96/25.4-10;};
     const i=document.querySelector('img');
     const p=()=>setTimeout(()=>{document.body.style.width='190mm';${groups ? "if(!fits())document.body.classList.add('multi');" : ""}document.body.style.width='';window.print();},200);
     i&&!i.complete?i.onload=i.onerror=p:p();
