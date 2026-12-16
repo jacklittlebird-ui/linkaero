@@ -870,7 +870,8 @@ export default function TreasuryVouchersPage() {
       return next;
     }, { replace: searchParams.get("create") === "1" });
     setEditing(null);
-    const account = cash.find((c) => c.treasury_kind === mode);
+    // Instrument pools can hold one account per currency; open on the EGP one and let the user switch.
+    const account = cash.find((c) => c.treasury_kind === mode && c.currency === "EGP") ?? cash.find((c) => c.treasury_kind === mode);
     const next = { ...emptyForm(subtype), instrument_mode: mode, cash_account_id: mode === "cash" ? "" : account?.id ?? "", currency: account?.currency ?? "EGP" };
     if (mode === "meeza") next.movement_kind = "expense";
     if (mode === "collection_cheques") next.movement_kind = subtype === null ? "customer" : "other";
