@@ -1,4 +1,4 @@
-// Handling work orders: provider rules and per-provider item catalogs (no costs yet).
+// Handling work orders: provider rules and per-provider item catalogs. Prices: handlingVendorCost.ts.
 
 export type HandlingProviderId = "egyptair" | "eas" | "emaas" | "zas";
 export type WorkOrderTemplate = "egyptair" | "charge_note_eas" | "charge_note_emaas";
@@ -137,13 +137,27 @@ export function sectionsForTemplate(t: WorkOrderTemplate): WorkOrderSection[] {
   ];
 }
 
-export interface WorkOrderLine { qty?: string; from?: string; to?: string }
-export interface WorkOrderOtherLine extends WorkOrderLine { section: string; name: string }
+/** variant: chosen price line (item_code) when a service has several; charge: overrides the default "charged / included". */
+export interface WorkOrderLine { qty?: string; from?: string; to?: string; variant?: string; charge?: boolean }
+export interface WorkOrderOtherLine extends WorkOrderLine { section: string; name: string; rate?: string }
+/** Provider cost as calculated from the vendor price list when the work order was last edited. */
+export interface HandlingCostSnapshot {
+  priced: boolean;
+  currency: string;
+  basis: "Day" | "Night";
+  tariff_class: string;
+  basic: number;
+  basic_note: string;
+  extras: number;
+  total: number;
+  lines: { key: string; name: string; qty: number; hours: number | null; amount: number }[];
+}
 export interface HandlingWorkOrder {
   provider: HandlingProviderId | "";
   header: Record<string, string>;
   lines: Record<string, WorkOrderLine>; // key: `${section}:${code}`
   others: WorkOrderOtherLine[];
+  cost?: HandlingCostSnapshot;
 }
 
 export const emptyWorkOrder = (): HandlingWorkOrder => ({ provider: "", header: {}, lines: {}, others: [] });
@@ -151,5 +165,5 @@ export const emptyWorkOrder = (): HandlingWorkOrder => ({ provider: "", header: 
 export function parseWorkOrder(v: unknown): HandlingWorkOrder {
   if (!v || typeof v !== "object") return emptyWorkOrder();
   const o = v as Partial<HandlingWorkOrder>;
-  return { provider: (o.provider as HandlingProviderId) || "", header: o.header || {}, lines: o.lines || {}, others: o.others || [] };
+  return { provider: (o.provider as HandlingProviderId) || "", header: o.header || {}, lines: o.lines || {}, others: o.others || [], ...(o.cost ? { cost: o.cost } : {}) };
 }

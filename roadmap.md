@@ -31,3 +31,7 @@
 - [x] Arabic interface displays fully right-to-left: direction provider, tabs/menus/dialogs/tables flip with the language, charts mirror their axes; verified in Arabic and English on desktop and phone.
 
 - [x] Open Treasury accounts on the Treasury overview and display the shared welcome banner with name, date and live clock; authenticated root redirect, reload, desktop/mobile layout and two landing-rule tests verified.
+
+- [ ] Vendor contracts and price lists (Egypt Air, EMAAS, Marsa Alam airport) under Contracts and Prices; provider cost calculated in the service report Handling tab
+- [ ] Copy the provider's calculated total into the report's Handling Fee
+- [ ] Apply Marsa Alam reduced landing, parking and housing fees (04/11/2026 - 31/03/2027) in Civil Aviation calculations

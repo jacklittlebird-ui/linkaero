@@ -12815,6 +12815,61 @@ export type Database = {
           },
         ]
       }
+      vendor_contracts: {
+        Row: {
+          contract_no: string
+          created_at: string
+          currency: string
+          end_date: string | null
+          id: string
+          notes: string
+          payment_terms: string
+          provider: string
+          service_scope: string
+          start_date: string | null
+          stations: string
+          status: string
+          title: string
+          updated_at: string
+          vendor_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          contract_no?: string
+          created_at?: string
+          currency?: string
+          end_date?: string | null
+          id?: string
+          notes?: string
+          payment_terms?: string
+          provider: string
+          service_scope?: string
+          start_date?: string | null
+          stations?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          vendor_name: string
+        }
+        Update: {
+          contract_no?: string
+          created_at?: string
+          currency?: string
+          end_date?: string | null
+          id?: string
+          notes?: string
+          payment_terms?: string
+          provider?: string
+          service_scope?: string
+          start_date?: string | null
+          stations?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          vendor_name?: string
+        }
+        Relationships: []
+      }
       vendor_documents: {
         Row: {
           created_at: string
@@ -12890,6 +12945,81 @@ export type Database = {
           vendor?: string
         }
         Relationships: []
+      }
+      vendor_handling_rates: {
+        Row: {
+          contract_id: string
+          created_at: string
+          id: string
+          item: string
+          item_code: string
+          kind: string
+          match_keys: string[]
+          mtow_from: number | null
+          mtow_to: number | null
+          notes: string
+          rate: number
+          rate_half_hour: number | null
+          rate_night: number | null
+          scope: string
+          sort_order: number
+          station_group: string
+          tax_percent: number
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          contract_id: string
+          created_at?: string
+          id?: string
+          item: string
+          item_code?: string
+          kind: string
+          match_keys?: string[]
+          mtow_from?: number | null
+          mtow_to?: number | null
+          notes?: string
+          rate?: number
+          rate_half_hour?: number | null
+          rate_night?: number | null
+          scope?: string
+          sort_order?: number
+          station_group?: string
+          tax_percent?: number
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          contract_id?: string
+          created_at?: string
+          id?: string
+          item?: string
+          item_code?: string
+          kind?: string
+          match_keys?: string[]
+          mtow_from?: number | null
+          mtow_to?: number | null
+          notes?: string
+          rate?: number
+          rate_half_hour?: number | null
+          rate_night?: number | null
+          scope?: string
+          sort_order?: number
+          station_group?: string
+          tax_percent?: number
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_handling_rates_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_contracts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       vendor_invoice_submissions: {
         Row: {
