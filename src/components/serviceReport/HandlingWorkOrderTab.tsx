@@ -3,6 +3,12 @@ import { ChevronDown } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
+import { useVendorRates } from "@/hooks/useVendorRates";
+import {
+  computeHandlingCost, costSnapshot, basicClassOptions, autoBasicClass, lineRateOptions, defaultLineCharge,
+  type FlightCostContext, type VendorRate,
+} from "@/lib/handlingVendorCost";
 import {
   HANDLING_PROVIDERS, allowedHandlingProviders, sectionsForTemplate, emptyWorkOrder, itemKey,
   type HandlingWorkOrder, type HandlingProviderId, type WorkOrderLine,
@@ -31,8 +37,14 @@ interface Props {
   onChange: (v: HandlingWorkOrder) => void;
   station: string;
   isMilitaryFlight: boolean;
+  /** Flight details the provider price list depends on. */
+  flight: FlightCostContext;
   readOnly?: boolean;
 }
+
+const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const priceLabel = (r: VendorRate, night: boolean) =>
+  `${money(Number(night && r.rate_night != null ? r.rate_night : r.rate))} / ${r.unit}${Number(r.tax_percent) ? ` + ${Number(r.tax_percent)}% tax` : ""}`;
 
 const EGYPTAIR_HEADER: { key: string; label: string; options?: string[] }[] = [
   { key: "wo_no", label: "Work Order No." },
@@ -73,7 +85,7 @@ const chargeNoteHeader = (company: string) => [
   { key: "airline_rep", label: "Airline Rep." },
 ] as { key: string; label: string; options?: string[] }[];
 
-export default function HandlingWorkOrderTab({ value, onChange, station, isMilitaryFlight, readOnly }: Props) {
+export default function HandlingWorkOrderTab({ value, onChange, station, isMilitaryFlight, flight, readOnly }: Props) {
   const wo = value || emptyWorkOrder();
   const allowed = useMemo(() => allowedHandlingProviders({ station, isMilitaryFlight }), [station, isMilitaryFlight]);
 
@@ -91,6 +103,23 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
   const sections = provider ? sectionsForTemplate(provider.template) : [];
   const header = provider ? (provider.template === "egyptair" ? EGYPTAIR_HEADER : chargeNoteHeader(provider.name)) : [];
 
+  const { rates, contract, isLoading: ratesLoading } = useVendorRates(wo.provider || null);
+  const cost = computeHandlingCost(wo, rates, flight);
+  const night = cost.basis === "Night";
+  const classes = cost.priced ? basicClassOptions(rates) : [];
+  const autoClass = classes.find(c => c.code === autoBasicClass(rates, flight));
+  // Keep the saved cost in step with the price list and the flight details.
+  const snapJson = JSON.stringify(costSnapshot(cost));
+  useEffect(() => {
+    if (readOnly || !wo.provider || ratesLoading) return;
+    if (!cost.priced && !wo.cost) return;
+    const saved = wo.cost;
+    const same = !!saved && saved.total === cost.total && saved.basic === cost.basic && saved.extras === cost.extras
+      && saved.priced === cost.priced && saved.basis === cost.basis && saved.tariff_class === cost.tariff_class
+      && saved.basic_note === cost.basic_note && (saved.lines?.length ?? 0) === cost.lines.length;
+    if (!same) onChange({ ...wo, cost: costSnapshot(cost) });
+  }, [snapJson, readOnly, wo.provider, ratesLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const setHeader = (k: string, v: string) => onChange({ ...wo, header: { ...wo.header, [k]: v } });
   const setLine = (key: string, patch: Partial<WorkOrderLine>) =>
     onChange({ ...wo, lines: { ...wo.lines, [key]: { ...wo.lines[key], ...patch } } });
@@ -100,7 +129,37 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
   const cls = readOnly ? readOnlyCls : inputCls;
 
   const [usedOnly, setUsedOnly] = useState(false);
-  const lineCells = (key: string, name: string, perHour: boolean, td = "py-1 pe-2") => {
+  const priceCell = (key: string, name: string, code: string, td: string) => {
+    if (!cost.priced) return null;
+    const section = key.split(":")[0];
+    const line = wo.lines[key] || {};
+    const options = lineRateOptions(rates, section, code);
+    if (!options.length) return <td className={td + " text-xs text-muted-foreground whitespace-nowrap"}>No price</td>;
+    const charged = line.charge ?? defaultLineCharge(wo.provider, section, wo);
+    const amount = cost.amounts[key];
+    return (
+      <td className={td}>
+        <div className="flex items-center gap-1.5 min-w-[11rem]">
+          <input type="checkbox" aria-label={`Charge ${name}`} checked={charged} disabled={readOnly} onChange={e => setLine(key, { charge: e.target.checked })} />
+          {options.length > 1 ? (
+            <select aria-label={`${name} price`} className={cls + " !py-1 !px-1 text-xs"} disabled={readOnly} value={line.variant || options[0].item_code} onChange={e => setLine(key, { variant: e.target.value })}>
+              {options.map(o => <option key={o.item_code} value={o.item_code}>{o.item} — {priceLabel(o, night)}</option>)}
+            </select>
+          ) : <span className="text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{priceLabel(options[0], night)}</span>}
+          <span className="ms-auto font-semibold tabular-nums whitespace-nowrap" dir="ltr">{!charged ? "Incl." : amount != null ? money(amount) : "—"}</span>
+        </div>
+      </td>
+    );
+  };
+  const otherPriceCell = (o: HandlingWorkOrder["others"][number], i: number, td: string) => cost.priced ? (
+    <td className={td}>
+      <div className="flex items-center gap-1.5 min-w-[11rem]">
+        <input aria-label="Other service price" inputMode="decimal" className={cls + " !py-1 w-24"} readOnly={readOnly} value={o.rate || ""} onChange={e => setOther(i, { rate: e.target.value.replace(/[^0-9.]/g, "") })} />
+        <span className="ms-auto font-semibold tabular-nums whitespace-nowrap" dir="ltr">{cost.amounts[`other:${i}`] != null ? money(cost.amounts[`other:${i}`]!) : "—"}</span>
+      </div>
+    </td>
+  ) : null;
+  const lineCells = (key: string, name: string, perHour: boolean, td = "py-1 pe-2", code = "") => {
     const line = wo.lines[key] || {};
     return (
       <>
@@ -109,6 +168,7 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
           <td className={td}><input aria-label={`${name} from`} dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={line.from || ""} onChange={e => setLine(key, { from: maskTime(e.target.value) })} /></td>
           <td className={td}><input aria-label={`${name} to`} dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={line.to || ""} onChange={e => setLine(key, { to: maskTime(e.target.value) })} /></td>
         </>}
+        {priceCell(key, name, code, td)}
       </>
     );
   };
@@ -121,6 +181,7 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
         <td className={td}><input aria-label="Other service from" dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={o.from || ""} onChange={e => setOther(i, { from: maskTime(e.target.value) })} /></td>
         <td className={td}><input aria-label="Other service to" dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={o.to || ""} onChange={e => setOther(i, { to: maskTime(e.target.value) })} /></td>
       </>}
+      {otherPriceCell(o, i, td)}
     </>
   );
   const otherRow = (o: HandlingWorkOrder["others"][number], i: number, perHour: boolean) => (
@@ -129,8 +190,9 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
       <td className="py-1 pe-2"><input aria-label="Other service quantity" className={cls} readOnly={readOnly} value={o.qty || ""} onChange={e => setOther(i, { qty: e.target.value.replace(/[^0-9.]/g, "") })} /></td>
       {perHour && <>
         <td className="py-1 pe-2"><input aria-label="Other service from" dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={o.from || ""} onChange={e => setOther(i, { from: maskTime(e.target.value) })} /></td>
-        <td className="py-1"><input aria-label="Other service to" dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={o.to || ""} onChange={e => setOther(i, { to: maskTime(e.target.value) })} /></td>
+        <td className="py-1 pe-2"><input aria-label="Other service to" dir="ltr" maxLength={5} className={cls} readOnly={readOnly} value={o.to || ""} onChange={e => setOther(i, { to: maskTime(e.target.value) })} /></td>
       </>}
+      {otherPriceCell(o, i, "py-1")}
     </tr>
   );
   const addOther = (section: string, label = "+ Add other service") => readOnly ? null : (
@@ -154,7 +216,7 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
         </Field>
         <Field label="Station"><input className={readOnlyCls} value={station || ""} readOnly /></Field>
         <div className="text-xs text-muted-foreground self-end pb-2">
-          {allowed.length === 1 && allowed[0] === "emaas" ? "Marsa Alam flights are handled by EMAAS." : "Costs will be added at a later stage."}
+          {allowed.length === 1 && allowed[0] === "emaas" ? "Marsa Alam flights are handled by EMAAS." : "The cost follows the provider's price list."}
         </div>
         {provider && (
           <label className="flex items-center gap-2 text-sm self-end pb-2">
@@ -186,6 +248,55 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
             </div>
           </div>
 
+          <div className="bg-card border rounded-lg p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 className="text-sm font-semibold">Provider cost — {contract?.vendor_name || provider.name}</h3>
+              <Link to={`/vendor-equipment?provider=${wo.provider}`} className="text-xs text-primary hover:underline">View price list</Link>
+            </div>
+            {ratesLoading ? <p className="text-sm text-muted-foreground">Loading prices…</p> : !cost.priced ? (
+              <p className="text-sm text-muted-foreground">No price list is saved for {provider.name} yet, so no cost is calculated and the Handling Fee stays as entered.</p>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                  <div className="lg:col-span-2">
+                    <Field label="Aircraft price class">
+                      <select className={cls} disabled={readOnly} value={wo.header.tariff_class || ""} onChange={e => setHeader("tariff_class", e.target.value)}>
+                        <option value="">Automatic — {autoClass ? autoClass.label : "not found for this aircraft"}</option>
+                        {classes.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
+                      </select>
+                    </Field>
+                  </div>
+                  {wo.provider === "emaas" && (
+                    <Field label="Day / night rate">
+                      <select className={cls} disabled={readOnly} value={wo.header.rate_basis || ""} onChange={e => setHeader("rate_basis", e.target.value)}>
+                        <option value="">Automatic — {cost.basis}</option>
+                        <option>Day</option>
+                        <option>Night</option>
+                      </select>
+                    </Field>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+                  <div className="border rounded-md p-3">
+                    <div className="text-xs text-muted-foreground">Basic handling</div>
+                    <div className="text-lg font-bold tabular-nums" dir="ltr">USD {money(cost.basic)}</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">{cost.basic_note}</div>
+                  </div>
+                  <div className="border rounded-md p-3">
+                    <div className="text-xs text-muted-foreground">Extra equipment and services</div>
+                    <div className="text-lg font-bold tabular-nums" dir="ltr">USD {money(cost.extras)}</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">{cost.lines.length} charged line{cost.lines.length === 1 ? "" : "s"}</div>
+                  </div>
+                  <div className="border rounded-md p-3 bg-primary/5 border-primary/30">
+                    <div className="text-xs text-muted-foreground">Total provider cost</div>
+                    <div className="text-lg font-bold text-primary tabular-nums" dir="ltr" data-testid="provider-total">USD {money(cost.total)}</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">Copied to the report's Handling Fee</div>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
           {provider.template === "egyptair" ? sections.map((sec, si) => {
             const others = wo.others.map((o, i) => ({ o, i })).filter(x => x.o.section === sec.key);
             const items = sec.items.filter(it => !usedOnly || !!wo.lines[`${sec.key}:${itemKey(it)}`]?.qty);
@@ -203,12 +314,13 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
                           <th className="text-start py-1.5">Service</th>
                           <th className="text-start py-1.5 w-20">Qty</th>
                           {sec.perHour && <><th className="text-start py-1.5 w-24">From</th><th className="text-start py-1.5 w-24">To</th></>}
+                          {cost.priced && <th className="text-start py-1.5">Charge / price (USD)</th>}
                         </tr>
                       </thead>
                       <tbody>
                         {items.map(item => {
                           const key = `${sec.key}:${itemKey(item)}`;
-                          return <tr key={key} className="border-b last:border-0"><td className="py-1">{item.name}</td>{lineCells(key, item.name, sec.perHour)}</tr>;
+                          return <tr key={key} className="border-b last:border-0"><td className="py-1">{item.name}</td>{lineCells(key, item.name, sec.perHour, "py-1 pe-2", item.code)}</tr>;
                         })}
                         {others.map(({ o, i }) => otherRow(o, i, sec.perHour))}
                       </tbody>
@@ -228,15 +340,17 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
             const otherRows = Math.max(unitOthers.length, hourOthers.length);
             const th = "border px-2 py-1.5 text-xs font-semibold text-start";
             const td = "border px-2 py-1";
+            const unitCols = cost.priced ? 4 : 3;
+            const hourCols = cost.priced ? 6 : 5;
             return (
               <div className="bg-card border rounded-lg p-4">
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs border-collapse">
                     <thead>
-                      <tr><th colSpan={3} className={th}>Service Requested Per Unit</th><th colSpan={5} className={th}>Service Requested Per Hour</th></tr>
+                      <tr><th colSpan={unitCols} className={th}>Service Requested Per Unit</th><th colSpan={hourCols} className={th}>Service Requested Per Hour</th></tr>
                       <tr>
-                        <th className={th + " w-14"}>Code</th><th className={th}>Service Name</th><th className={th + " w-16"}>QTY.</th>
-                        <th className={th + " w-14"}>Code</th><th className={th}>Service Name</th><th className={th + " w-16"}>QTY.</th><th className={th + " w-20"}>From</th><th className={th + " w-20"}>To</th>
+                        <th className={th + " w-14"}>Code</th><th className={th}>Service Name</th><th className={th + " w-16"}>QTY.</th>{cost.priced && <th className={th}>Charge / price (USD)</th>}
+                        <th className={th + " w-14"}>Code</th><th className={th}>Service Name</th><th className={th + " w-16"}>QTY.</th><th className={th + " w-20"}>From</th><th className={th + " w-20"}>To</th>{cost.priced && <th className={th}>Charge / price (USD)</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -244,8 +358,8 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
                         const a = unitItems[r]; const b = hourItems[r];
                         return (
                           <tr key={r}>
-                            {a ? <><td className={td} dir="ltr">{a.code}</td><td className={td}>{a.name}</td>{lineCells(`unit:${itemKey(a)}`, a.name, false, td)}</> : <td colSpan={3} className={td} />}
-                            {b ? <><td className={td} dir="ltr">{b.code}</td><td className={td}>{b.name}</td>{lineCells(`hour:${itemKey(b)}`, b.name || b.code, true, td)}</> : <td colSpan={5} className={td} />}
+                            {a ? <><td className={td} dir="ltr">{a.code}</td><td className={td}>{a.name}</td>{lineCells(`unit:${itemKey(a)}`, a.name, false, td, a.code)}</> : <td colSpan={unitCols} className={td} />}
+                            {b ? <><td className={td} dir="ltr">{b.code}</td><td className={td}>{b.name}</td>{lineCells(`hour:${itemKey(b)}`, b.name || b.code, true, td, b.code)}</> : <td colSpan={hourCols} className={td} />}
                           </tr>
                         );
                       })}
@@ -253,8 +367,8 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
                         const a = unitOthers[r]; const b = hourOthers[r];
                         return (
                           <tr key={`o${r}`}>
-                            {a ? otherCells(a.o, a.i, false, td) : <td colSpan={3} className={td} />}
-                            {b ? otherCells(b.o, b.i, true, td) : <td colSpan={5} className={td} />}
+                            {a ? otherCells(a.o, a.i, false, td) : <td colSpan={unitCols} className={td} />}
+                            {b ? otherCells(b.o, b.i, true, td) : <td colSpan={hourCols} className={td} />}
                           </tr>
                         );
                       })}

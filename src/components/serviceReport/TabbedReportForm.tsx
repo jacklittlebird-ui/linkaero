@@ -26,6 +26,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import HandlingWorkOrderTab from "./HandlingWorkOrderTab";
 import { parseWorkOrder } from "@/lib/handlingWorkOrders";
+import { useVendorRates } from "@/hooks/useVendorRates";
+import { seasonalAirportCharge } from "@/lib/handlingVendorCost";
 
 const handlingTypes = Constants.public.Enums.handling_type;
 const currencyOptions = ["USD", "EUR", "EGP"] as const;
@@ -320,6 +322,8 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
   type DelayCodeRow = { id: string; code: string; description: string; category: string; responsible: string; impact_level: string; avg_minutes: number; active: boolean };
   const { data: delayCodes } = useDelayCodesRef() as { data: DelayCodeRow[] | undefined };
   const { data: airportCharges } = useSupabaseTable<AirportChargeRow>("airport_charges", { orderBy: "created_at", ascending: true });
+  // Marsa Alam airport's seasonal landing / parking prices (vendor price list "emak").
+  const emak = useVendorRates("emak");
 
   // Look up invoice status for this flight so the Receivables pipeline step
   // only marks complete when the invoice is fully Paid.
@@ -425,8 +429,10 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
     const ton = parseInt(tonMatch[1]);
     const station = d.station || "Cairo";
     const vendor = stationOptions.find(s => s.name === station)?.vendor || "Egyptian Airports";
-    const charge = airportCharges.find(c => c.vendor_name === vendor && c.mtow === `${ton} TON`);
-    if (!charge) return;
+    const listed = airportCharges.find(c => c.vendor_name === vendor && c.mtow === `${ton} TON`);
+    if (!listed) return;
+    const seasonal = vendor === "EMAAS" ? seasonalAirportCharge(emak.rates, emak.contract, ton, d.arrivalDate || "") : null;
+    const charge = seasonal ? { ...listed, ...seasonal } : listed;
     const isNight = isNightTime(d.td || "", d.arrivalDate || "");
     const landingFee = isNight ? charge.landing_night : charge.landing_day;
     const groundMin = timeDiffMinutes(d.co || "", d.ob || "");
@@ -449,6 +455,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
       const { dayHours, nightHours } = calcParkingHours(d.co || "", d.ob || "", d.arrivalDate || "");
       // Charge = dayHours × day_rate + nightHours × night_rate
       d.parkingCharge = +((dayHours * charge.parking_day) + (nightHours * charge.parking_night)).toFixed(2);
+      if (seasonal && d.parkingCharge > 0) d.parkingCharge = Math.max(d.parkingCharge, seasonal.parking_min);
       d.parkingNightHours = nightHours;
       d.parkingDayHours = dayHours;
       d.totalParkingHours = nightHours + dayHours;
@@ -499,7 +506,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
 
     const hasChanges = numericFields.some((field) => (recalculated[field] || 0) !== (data[field] || 0));
     if (hasChanges) onChange(recalculated);
-  }, [airportCharges, data, onChange]);
+  }, [airportCharges, emak.rates, data, onChange]);
 
   const delays = data.delays || [];
   const setDelay = (index: number, field: keyof DelayEntry, val: any) => {
@@ -863,9 +870,21 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
           {activeTab === "handling" && (
             <HandlingWorkOrderTab
               value={data.handlingWorkOrder}
-              onChange={v => onChange({ ...data, handlingWorkOrder: v })}
+              onChange={v => {
+                const next = { ...data, handlingWorkOrder: v };
+                // The provider's calculated total drives the report's Handling Fee.
+                if (v.cost?.priced && v.cost.total !== (data.handlingWorkOrder?.cost?.total ?? 0)) {
+                  next.handlingFee = v.cost.total;
+                  recalcFinancials(next);
+                }
+                onChange(next);
+              }}
               station={data.station || ""}
               isMilitaryFlight={data.skdType === "Military"}
+              flight={{
+                station: data.station || "", aircraftType: data.aircraftType || "", mtow: data.mtow || "",
+                handlingType: data.handlingType || "", arrivalDate: data.arrivalDate || "", arrivalTime: data.co || data.td || data.sta || "",
+              }}
               readOnly={isLocked}
             />
           )}
