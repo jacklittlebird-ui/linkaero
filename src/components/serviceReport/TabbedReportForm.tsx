@@ -25,7 +25,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import HandlingWorkOrderTab from "./HandlingWorkOrderTab";
-import { parseWorkOrder } from "@/lib/handlingWorkOrders";
+import { parseWorkOrder, stationToIata } from "@/lib/handlingWorkOrders";
 import { useVendorRates } from "@/hooks/useVendorRates";
 import { seasonalAirportCharge } from "@/lib/handlingVendorCost";
 
@@ -431,7 +431,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
     const vendor = stationOptions.find(s => s.name === station)?.vendor || "Egyptian Airports";
     const listed = airportCharges.find(c => c.vendor_name === vendor && c.mtow === `${ton} TON`);
     if (!listed) return;
-    const seasonal = vendor === "EMAAS" ? seasonalAirportCharge(emak.rates, emak.contract, ton, d.arrivalDate || "") : null;
+    const seasonal = stationToIata(station) === "RMF" ? seasonalAirportCharge(emak.rates, emak.contract, ton, d.arrivalDate || "") : null;
     const charge = seasonal ? { ...listed, ...seasonal } : listed;
     const isNight = isNightTime(d.td || "", d.arrivalDate || "");
     const landingFee = isNight ? charge.landing_night : charge.landing_day;

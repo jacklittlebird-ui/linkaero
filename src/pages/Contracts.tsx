@@ -18,6 +18,8 @@ import { ContractStatusBadge, ContractTypeBadge } from "@/components/contracts/C
 import { ContractForm } from "@/components/contracts/ContractForm";
 import { ContractDetailModal } from "@/components/contracts/ContractDetailModal";
 import { ContractRatesAuditPanel } from "@/components/contracts/ContractRatesAuditPanel";
+import { VendorContractsPanel } from "@/components/contracts/VendorContractsPanel";
+import { Handshake } from "lucide-react";
 
 const PAGE_SIZE = 15;
 
@@ -32,6 +34,7 @@ const SERVICE_TABS = [
   { key: "Lounge", label: "Lounge & VVIP", icon: <FileText size={14} /> },
   { key: "Hotel", label: "Hotel Accommodation", icon: <FileText size={14} /> },
   { key: "Transportation", label: "Transportation", icon: <FileText size={14} /> },
+  { key: "vendors", label: "Vendor Contracts", icon: <Handshake size={14} /> },
 ];
 
 // const SERVICE_SCOPES = ["Ad-Hoc", "Arrival Only", "Departure Only", "Full Service", "Maintenance", "Supervision Only", "Turnaround"];
@@ -179,7 +182,7 @@ export default function ContractsPage() {
             }`}
           >
             {tab.icon} {tab.label}
-            {tab.key !== "all" && (
+            {tab.key !== "all" && tab.key !== "vendors" && (
               <span className="text-xs bg-muted px-1.5 py-0.5 rounded-full ml-1">
                 {contracts.filter(c => (c.services || "").toLowerCase().includes(tab.key.toLowerCase()) || c.contract_type === tab.key).length}
               </span>
@@ -188,6 +191,9 @@ export default function ContractsPage() {
         ))}
       </div>
 
+      {activeTab === "vendors" && <VendorContractsPanel />}
+
+      <div className={activeTab === "vendors" ? "hidden" : "space-y-5"}>
       {/* Renewal Alerts */}
       {expiringCount > 0 && (
         <div className="bg-warning/10 border border-warning/30 rounded-lg p-4">
@@ -271,6 +277,7 @@ export default function ContractsPage() {
         </div>
 
         <TablePagination {...pag} />
+      </div>
       </div>
 
       {showAdd && (
