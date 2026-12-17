@@ -359,7 +359,7 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
                         return (
                           <tr key={r}>
                             {a ? <><td className={td} dir="ltr">{a.code}</td><td className={td}>{a.name}</td>{lineCells(`unit:${itemKey(a)}`, a.name, false, td, a.code)}</> : <td colSpan={unitCols} className={td} />}
-                            {b ? <><td className={td} dir="ltr">{b.code}</td><td className={td}>{b.name}</td>{lineCells(`hour:${itemKey(b)}`, b.name || b.code, true, td, b.code)}</> : <td colSpan={hourCols} className={td} />}
+                            {b ? <><td className={td} dir="ltr">{b.code}</td><td className={td}>{b.name}</td>{lineCells(`hour:${itemKey(b)}`, b.name || b.code, true, td, b.code || itemKey(b))}</> : <td colSpan={hourCols} className={td} />}
                           </tr>
                         );
                       })}

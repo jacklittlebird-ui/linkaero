@@ -205,6 +205,19 @@ function emaasBasic(wo: HandlingWorkOrder, rates: VendorRate[], ctx: FlightCostC
   return { basic: Number(night && row.rate_night != null ? row.rate_night : row.rate), note: `${scope}, ${night ? "night" : "day"} rate` };
 }
 
+/** EAS: transit and turnaround / night-stop prices are both printed, per station group; small aircraft may use a flat ramp-only price. */
+function easBasic(wo: HandlingWorkOrder, rates: VendorRate[], ctx: FlightCostContext, classCode: string) {
+  const transit = wo.header.handling ? wo.header.handling.startsWith("Transit") : ctx.handlingType === "Transit";
+  const scope = transit ? "Transit" : "Turnaround";
+  const iata = stationToIata(ctx.station);
+  const group = iata === "CAI" || iata === "LXR" ? "CAI_LXR" : "DOMESTIC";
+  const row = rates.find(r => (r.kind === "basic" || r.kind === "mtow") && r.item_code === classCode
+    && (r.scope === "Flat" || (r.scope === scope && r.station_group === group)));
+  if (!row) return { basic: 0, note: classCode ? "No price for this aircraft class" : "Choose the aircraft class" };
+  if (row.scope === "Flat") return { basic: Number(row.rate), note: "Flat ramp handling charge (non-scheduled flights)" };
+  return { basic: Number(row.rate), note: `${scope === "Transit" ? "Transit" : "Turnaround / night-stop"}, ${group === "CAI_LXR" ? "CAI / LXR" : "HRG / SSH / HBE / ALY"}` };
+}
+
 export interface HandlingCostResult extends HandlingCostSnapshot {
   amounts: Record<string, number | null>; // line key -> amount; null when the line has no price
 }
@@ -219,7 +232,7 @@ export function computeHandlingCost(wo: HandlingWorkOrder, rates: VendorRate[], 
   const classCode = wo.header.tariff_class || autoBasicClass(rates, ctx);
   const b = provider === "egyptair" ? egyptAirBasic(wo, rates, ctx, classCode)
     : provider === "emaas" ? emaasBasic(wo, rates, ctx, classCode, night)
-    : { basic: 0, note: "" };
+    : easBasic(wo, rates, ctx, classCode);
 
   const lines: HandlingCostSnapshot["lines"] = [];
   const amounts: Record<string, number | null> = {};
@@ -229,7 +242,7 @@ export function computeHandlingCost(wo: HandlingWorkOrder, rates: VendorRate[], 
       const line = wo.lines[key];
       const qty = lineQty(line);
       if (!qty) continue;
-      const options = lineRateOptions(rates, sec.key, item.code);
+      const options = lineRateOptions(rates, sec.key, item.code || itemKey(item));
       const rate = options.find(o => o.item_code === line.variant) || options[0];
       if (!rate) { amounts[key] = null; continue; }
       const charged = line.charge ?? defaultLineCharge(provider, sec.key, wo);

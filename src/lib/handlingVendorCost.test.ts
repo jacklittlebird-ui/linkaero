@@ -158,3 +158,31 @@ describe("Marsa Alam seasonal airport fees", () => {
     expect(seasonalAirportCharge(AP, period, 77, "2027-04-01")).toBeNull();
   });
 });
+
+describe("EAS", () => {
+  // EAS Appendix A-1 / A-2 / B
+  const ES: VendorRate[] = [
+    r({ kind: "basic", item_code: "AC08", item: "A320", station_group: "CAI_LXR", scope: "Turnaround", unit: "flight", rate: 1350, match_keys: ["A320"] }),
+    r({ kind: "basic", item_code: "AC08", item: "A320", station_group: "CAI_LXR", scope: "Transit", unit: "flight", rate: 1080, match_keys: ["A320"] }),
+    r({ kind: "basic", item_code: "AC08", item: "A320", station_group: "DOMESTIC", scope: "Turnaround", unit: "flight", rate: 2025, match_keys: ["A320"] }),
+    r({ kind: "basic", item_code: "AC08", item: "A320", station_group: "DOMESTIC", scope: "Transit", unit: "flight", rate: 1620, match_keys: ["A320"] }),
+    r({ item_code: "E35", item: "Passenger Steps", unit: "hour", rate: 170, rate_half_hour: 85, match_keys: ["hour:206", "hour:207"] }),
+    r({ item_code: "E36", item: "Push-back normal", rate: 115, tax_percent: 25, match_keys: ["unit:109"] }),
+    r({ item_code: "E31", item: "Mini Van", unit: "hour", rate: 45, rate_half_hour: 25, match_keys: ["hour:218", "hour:218D"] }),
+  ];
+  const base = { ...emptyWorkOrder(), provider: "eas" as const };
+  it("basic charge by station group and flight type", () => {
+    expect(computeHandlingCost(base, ES, ctx()).basic).toBe(1350);
+    expect(computeHandlingCost({ ...base, header: { handling: "Transit (TR)" } }, ES, ctx()).basic).toBe(1080);
+    expect(computeHandlingCost(base, ES, ctx({ station: "Hurghada" })).basic).toBe(2025);
+    expect(computeHandlingCost(base, ES, ctx({ station: "Sharm El Sheikh", handlingType: "Transit" })).basic).toBe(1620);
+  });
+  it("equipment by half hours, push-back with 25% airport tax, and the departure mini van row", () => {
+    const c = computeHandlingCost({ ...base, lines: {
+      "hour:206": { qty: "1", from: "10:00", to: "11:20" }, "unit:109": { qty: "1" }, "hour:218D": { qty: "1", from: "10:00", to: "10:20" },
+    } }, ES, ctx());
+    expect(c.amounts["hour:206"]).toBe(255);
+    expect(c.amounts["unit:109"]).toBe(143.75);
+    expect(c.amounts["hour:218D"]).toBe(25);
+  });
+});
