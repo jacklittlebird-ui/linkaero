@@ -28,3 +28,6 @@
 - Changing a flight's airline relinks its security dispatches to the new airline's contract and clears uninvoiced saved charges (DB trigger); stale contracts must never price a flight.
 - Meeza card funding is a movement kind inside the ordinary treasury payment (PAY serial); Meeza card payments use the same payment form with their own MZA serial, assigned server-side from the cash account kind.
 - Handling service-report work orders live in service_reports.handling_work_order (JSON) and provider eligibility in src/lib/handlingWorkOrders.ts; the form loads that column from the base table because the frozen flight view predates it.
+
+- Vendor prices live in vendor_contracts / vendor_handling_rates (match_keys link a price to work-order lines or aircraft families) and each price list's charging rules in src/lib/handlingVendorCost.ts; prices stay editable without code while rules stay tested in one place.
+- The Handling tab saves its calculated cost inside handling_work_order and the report form copies a priced provider's total into handlingFee; providers without a price list never overwrite the entered fee.
