@@ -1,0 +1,2 @@
+ALTER TABLE public.vendor_contracts ADD COLUMN IF NOT EXISTS service_category text NOT NULL DEFAULT 'Ground Handling';
+UPDATE public.vendor_contracts SET service_category = 'Airport Fees' WHERE provider = 'emak';

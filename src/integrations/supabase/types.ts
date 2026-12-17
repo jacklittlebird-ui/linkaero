@@ -12825,6 +12825,7 @@ export type Database = {
           notes: string
           payment_terms: string
           provider: string
+          service_category: string
           service_scope: string
           start_date: string | null
           stations: string
@@ -12843,6 +12844,7 @@ export type Database = {
           notes?: string
           payment_terms?: string
           provider: string
+          service_category?: string
           service_scope?: string
           start_date?: string | null
           stations?: string
@@ -12860,6 +12862,7 @@ export type Database = {
           notes?: string
           payment_terms?: string
           provider?: string
+          service_category?: string
           service_scope?: string
           start_date?: string | null
           stations?: string

@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Truck, CheckCircle, Download, Pencil, FileText } from "lucide-react";
+import { Truck, CheckCircle, Download, Pencil, FileText, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSupabaseTable } from "@/hooks/useSupabaseQuery";
 import { useVendorContracts, vendorContractsKey } from "@/hooks/useVendorRates";
 import type { VendorRate } from "@/lib/handlingVendorCost";
 import { exportToExcel } from "@/lib/exportExcel";
+import { GROUND_HANDLING, rateMatchKeys, vendorProviderKey, type VendorRateKind } from "@/lib/vendorContracts";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
@@ -20,6 +21,18 @@ const GROUP_LABEL: Record<string, string> = { CAI_LXR: "CAI / LXR", DOMESTIC: "O
 const inputCls = "w-full px-3 py-1.5 text-sm border rounded bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary";
 const th = "data-table-header px-3 py-2.5 text-start whitespace-nowrap";
 const td = "px-3 py-2";
+
+const KIND_LABEL: Record<VendorRateKind, string> = {
+  basic: "Basic handling charge — by aircraft type", mtow: "Basic handling charge — by aircraft weight",
+  equipment: "Equipment or service", airport: "Airport fee",
+};
+const emptyLine = (kind: VendorRateKind = "equipment") => ({
+  kind, item: "", item_code: "", station_group: "ALL", scope: kind === "basic" || kind === "mtow" ? "Turnaround" : "", unit: kind === "basic" || kind === "mtow" ? "flight" : "service",
+  mtow_from: "", mtow_to: "", rate: "", rate_night: "", rate_half_hour: "", tax_percent: "", links: "", notes: "",
+});
+function F({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+  return <label className={`flex flex-col gap-1 ${className || ""}`}><span className="text-xs font-medium text-muted-foreground">{label}</span>{children}</label>;
+}
 
 /** Basic handling prices as a grid: one row per aircraft class, one column per station group / handling type. */
 function BasicGrid({ rows, title, onEdit }: { rows: VendorRate[]; title: string; onEdit: (r: VendorRate) => void }) {
@@ -110,6 +123,47 @@ export default function VendorEquipmentPage() {
     queryClient.invalidateQueries({ queryKey: vendorContractsKey });
   };
 
+  const [line, setLine] = useState<ReturnType<typeof emptyLine> | null>(null);
+  const setL = (patch: Partial<ReturnType<typeof emptyLine>>) => setLine(prev => (prev ? { ...prev, ...patch } : prev));
+  const dec = (v: string) => v.replace(/[^0-9.]/g, "");
+  const addLine = async () => {
+    if (!line || !contract) return;
+    const item = line.item.trim();
+    const isBasic = line.kind === "basic" || line.kind === "mtow";
+    const rate = num(line.rate); const night = num(line.rate_night); const half = num(line.rate_half_hour);
+    const tax = num(line.tax_percent) ?? 0; const from = num(line.mtow_from); const to = num(line.mtow_to);
+    if (!item) return toast.error(isBasic ? "Enter the aircraft type or weight band." : "Enter the service name.");
+    if (rate == null || [rate, night, half, tax, from, to].some(v => v != null && (!isFinite(v) || v < 0))) return toast.error("Enter valid numbers (zero or more).");
+    if (line.kind === "mtow" && from == null && to == null) return toast.error("Enter the weight band in kilograms.");
+    if (from != null && to != null && to < from) return toast.error("Weight to must not be less than weight from.");
+    const code = line.item_code.trim() || (isBasic ? vendorProviderKey(item).toUpperCase() : "");
+    setSaving(true);
+    const { data, error: e } = await supabase.from("vendor_handling_rates").insert({
+      contract_id: contract.id, kind: line.kind, item, item_code: code,
+      station_group: isBasic ? line.station_group : "ALL", scope: isBasic ? line.scope : "", unit: line.unit,
+      mtow_from: line.kind === "basic" ? null : from, mtow_to: line.kind === "basic" ? null : to,
+      rate, rate_night: night, rate_half_hour: line.unit === "hour" ? half : null, tax_percent: tax,
+      match_keys: rateMatchKeys(line.kind, line.unit, line.links || (line.kind === "equipment" ? code : item)),
+      notes: line.notes.trim(), sort_order: rates.reduce((m, r) => Math.max(m, r.sort_order), 0) + 1,
+    }).select("id");
+    setSaving(false);
+    if (e || !data?.length) return toast.error(!e || e.code === "42501" ? "Only admins and the contracts team can add vendor prices." : e.message);
+    toast.success("Price added");
+    setLine(emptyLine(line.kind));
+    queryClient.invalidateQueries({ queryKey: vendorContractsKey });
+  };
+  const removeLine = async () => {
+    if (!edit) return;
+    setSaving(true);
+    const { data, error: e } = await supabase.from("vendor_handling_rates").delete().eq("id", edit.id).select("id");
+    setSaving(false);
+    if (e) return toast.error(e.message);
+    if (!data?.length) return toast.error("Only admins can delete a vendor price.");
+    toast.success("Price deleted");
+    setEdit(null);
+    queryClient.invalidateQueries({ queryKey: vendorContractsKey });
+  };
+
   const handleExport = () => {
     if (tab === "gse") return exportToExcel(gse.map(r => ({ Equipment: r.equipment, Vendor: r.vendor, Rate: r.rate, Status: r.status })), "Vendor Equipment", "Link_Vendor_Equipment.xlsx");
     exportToExcel(rates.map(r => ({
@@ -153,7 +207,7 @@ export default function VendorEquipmentPage() {
       ) : isLoading ? (
         <div className="text-center py-16 text-muted-foreground">Loading…</div>
       ) : error || !contract ? (
-        <div className="text-center py-16 text-muted-foreground">{error ? "Could not load vendor prices." : "No price list for this vendor."}</div>
+        <div className="text-center py-16 text-muted-foreground">{error ? "Could not load vendor prices." : <>No contract for this vendor. Create it first in <Link to={`/contracts?tab=${encodeURIComponent(GROUND_HANDLING)}`} className="text-primary hover:underline">Contracts → Ground Handling</Link>.</>}</div>
       ) : (
         <>
           <div className="bg-card rounded-lg border p-4 flex flex-wrap items-center gap-x-8 gap-y-2 text-sm">
@@ -162,10 +216,15 @@ export default function VendorEquipmentPage() {
             <div><div className="text-xs text-muted-foreground">Valid</div><div className="font-medium" dir="ltr">{dmy(contract.start_date) || "—"} → {dmy(contract.end_date) || "open"}</div></div>
             <div><div className="text-xs text-muted-foreground">Stations</div><div className="font-medium">{contract.stations || "—"}</div></div>
             <div><div className="text-xs text-muted-foreground">Currency</div><div className="font-medium">{contract.currency}</div></div>
-            <Link to="/contracts" className="ms-auto text-primary text-sm hover:underline flex items-center gap-1"><FileText size={14} /> Vendor contracts</Link>
+            <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${contract.status === "Active" ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>{contract.status}</span>
+            <div className="ms-auto flex items-center gap-3">
+              <Link to={`/contracts?tab=${encodeURIComponent(contract.service_category === GROUND_HANDLING ? GROUND_HANDLING : "vendors")}`} className="text-primary text-sm hover:underline flex items-center gap-1"><FileText size={14} /> Open contract</Link>
+              <button type="button" onClick={() => setLine(emptyLine(contract.service_category === GROUND_HANDLING ? "equipment" : "airport"))} className="toolbar-btn-primary"><Plus size={14} /> Add price</button>
+            </div>
           </div>
 
-          {!rates.length && <div className="bg-card rounded-lg border p-10 text-center text-muted-foreground">No prices have been received from {contract.vendor_name} yet.</div>}
+          {contract.status !== "Active" && <div className="bg-warning/10 border border-warning/30 rounded-lg p-3 text-sm text-foreground">This contract is {contract.status.toLowerCase()}, so its prices are not used in service reports. Set it to Active in Contracts to use them.</div>}
+          {!rates.length && <div className="bg-card rounded-lg border p-10 text-center text-muted-foreground">The contract with {contract.vendor_name} has no prices yet. Use "Add price" to enter its price list.</div>}
 
           <BasicGrid rows={basic} title="Basic handling charge by aircraft type (USD per flight)" onEdit={openEdit} />
           <BasicGrid rows={mtow} title="Basic handling charge by maximum take-off weight (USD per flight)" onEdit={openEdit} />
@@ -217,8 +276,72 @@ export default function VendorEquipmentPage() {
             </div>
           )}
           <DialogFooter>
+            <Button variant="outline" className="me-auto text-destructive" onClick={removeLine} disabled={saving}>Delete price</Button>
             <Button variant="outline" onClick={() => setEdit(null)}>Cancel</Button>
             <Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!line} onOpenChange={o => !o && setLine(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader><DialogTitle>Add price — {contract?.vendor_name}</DialogTitle></DialogHeader>
+          {line && (() => {
+            const isBasic = line.kind === "basic" || line.kind === "mtow";
+            return (
+              <div className="grid grid-cols-2 gap-3 max-h-[70vh] overflow-y-auto pe-1">
+                <F label="Price type" className="col-span-2">
+                  <select className={inputCls} value={line.kind} onChange={e => setLine({ ...emptyLine(e.target.value as VendorRateKind), item: line.item, rate: line.rate })}>
+                    {(Object.keys(KIND_LABEL) as VendorRateKind[]).map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+                  </select>
+                </F>
+                <F label={line.kind === "basic" ? "Aircraft type (as printed in the price list)" : line.kind === "mtow" ? "Weight band name" : "Service name"} className={isBasic ? "col-span-2" : ""}>
+                  <input className={inputCls} value={line.item} onChange={e => setL({ item: e.target.value })} />
+                </F>
+                {!isBasic && <F label="Code in the price list / work order"><input className={inputCls} value={line.item_code} onChange={e => setL({ item_code: e.target.value })} /></F>}
+                {isBasic && (
+                  <>
+                    <F label="Stations">
+                      <select className={inputCls} value={line.station_group} onChange={e => setL({ station_group: e.target.value })}>
+                        <option value="ALL">All stations</option><option value="CAI_LXR">CAI / LXR</option><option value="DOMESTIC">Other Egyptian airports</option>
+                      </select>
+                    </F>
+                    <F label="Handling type">
+                      <select className={inputCls} value={line.scope} onChange={e => setL({ scope: e.target.value })}>
+                        <option>Turnaround</option><option>Transit</option><option>Full</option><option>Ramp</option>
+                      </select>
+                    </F>
+                  </>
+                )}
+                {line.kind !== "basic" && line.kind !== "equipment" && (
+                  <>
+                    <F label="Weight from (kg)"><input inputMode="decimal" className={inputCls} value={line.mtow_from} onChange={e => setL({ mtow_from: dec(e.target.value) })} /></F>
+                    <F label="Weight to (kg) — empty for no limit"><input inputMode="decimal" className={inputCls} value={line.mtow_to} onChange={e => setL({ mtow_to: dec(e.target.value) })} /></F>
+                  </>
+                )}
+                {!isBasic && (
+                  <F label="Charged per">
+                    <select className={inputCls} value={line.unit} onChange={e => setL({ unit: e.target.value })}>
+                      {["service", "hour", "flight", "pax", "ton", "day"].map(u => <option key={u}>{u}</option>)}
+                    </select>
+                  </F>
+                )}
+                <F label={`Price (${contract?.currency || "USD"})`}><input inputMode="decimal" className={inputCls} value={line.rate} onChange={e => setL({ rate: dec(e.target.value) })} /></F>
+                <F label="Night price — empty if the same"><input inputMode="decimal" className={inputCls} value={line.rate_night} onChange={e => setL({ rate_night: dec(e.target.value) })} /></F>
+                {line.unit === "hour" && <F label="Half-hour price — empty to charge full hours"><input inputMode="decimal" className={inputCls} value={line.rate_half_hour} onChange={e => setL({ rate_half_hour: dec(e.target.value) })} /></F>}
+                {!isBasic && <F label="Tax added on top (%)"><input inputMode="decimal" className={inputCls} value={line.tax_percent} onChange={e => setL({ tax_percent: dec(e.target.value) })} /></F>}
+                {(line.kind === "basic" || line.kind === "equipment") && (
+                  <F label={line.kind === "basic" ? "Aircraft types this price applies to, separated by commas (empty = the name above)" : "Work-order line codes this price applies to, separated by commas (empty = the code above)"} className="col-span-2">
+                    <input className={inputCls} value={line.links} onChange={e => setL({ links: e.target.value })} />
+                  </F>
+                )}
+                <F label="Notes" className="col-span-2"><input className={inputCls} value={line.notes} onChange={e => setL({ notes: e.target.value })} /></F>
+              </div>
+            );
+          })()}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setLine(null)}>Close</Button>
+            <Button onClick={addLine} disabled={saving}>{saving ? "Saving…" : "Add price"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

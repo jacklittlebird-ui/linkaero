@@ -7,6 +7,7 @@ export interface VendorContract {
   id: string;
   provider: string;
   vendor_name: string;
+  service_category: string;
   contract_no: string;
   title: string;
   stations: string;

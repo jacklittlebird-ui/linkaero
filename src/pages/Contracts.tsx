@@ -20,6 +20,9 @@ import { ContractDetailModal } from "@/components/contracts/ContractDetailModal"
 import { ContractRatesAuditPanel } from "@/components/contracts/ContractRatesAuditPanel";
 import { VendorContractsPanel } from "@/components/contracts/VendorContractsPanel";
 import { Handshake } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { useVendorContracts } from "@/hooks/useVendorRates";
+import { GROUND_HANDLING } from "@/lib/vendorContracts";
 
 const PAGE_SIZE = 15;
 
@@ -34,7 +37,7 @@ const SERVICE_TABS = [
   { key: "Lounge", label: "Lounge & VVIP", icon: <FileText size={14} /> },
   { key: "Hotel", label: "Hotel Accommodation", icon: <FileText size={14} /> },
   { key: "Transportation", label: "Transportation", icon: <FileText size={14} /> },
-  { key: "vendors", label: "Vendor Contracts", icon: <Handshake size={14} /> },
+  { key: "vendors", label: "Airports & Other Vendors", icon: <Handshake size={14} /> },
 ];
 
 // const SERVICE_SCOPES = ["Ad-Hoc", "Arrival Only", "Departure Only", "Full Service", "Maintenance", "Supervision Only", "Turnaround"];
@@ -51,7 +54,13 @@ export default function ContractsPage() {
   const { data: contracts, isLoading, add, update, remove, bulkInsert, isAdding, isUpdating } = useSupabaseTable<ContractRow>("contracts");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [activeTab, setActiveTab] = useState("all");
+  const [params, setParams] = useSearchParams();
+  const activeTab = SERVICE_TABS.some(t => t.key === params.get("tab")) ? params.get("tab")! : "all";
+  const setActiveTab = (key: string) => setParams(prev => { const n = new URLSearchParams(prev); n.set("tab", key); return n; });
+  const { data: vendorContracts = [] } = useVendorContracts();
+  const vendorCount = (key: string) => key === "vendors"
+    ? vendorContracts.filter(v => v.service_category !== GROUND_HANDLING).length
+    : key === GROUND_HANDLING ? vendorContracts.filter(v => v.service_category === GROUND_HANDLING).length : 0;
   const [showAdd, setShowAdd] = useState(false);
   const [newContract, setNewContract] = useState<Partial<ContractRow>>(emptyContract());
   const [editId, setEditId] = useState<string | null>(null);
@@ -182,16 +191,17 @@ export default function ContractsPage() {
             }`}
           >
             {tab.icon} {tab.label}
-            {tab.key !== "all" && tab.key !== "vendors" && (
-              <span className="text-xs bg-muted px-1.5 py-0.5 rounded-full ml-1">
-                {contracts.filter(c => (c.services || "").toLowerCase().includes(tab.key.toLowerCase()) || c.contract_type === tab.key).length}
+            {tab.key !== "all" && (
+              <span className="text-xs bg-muted px-1.5 py-0.5 rounded-full ms-1">
+                {contracts.filter(c => (c.services || "").toLowerCase().includes(tab.key.toLowerCase()) || c.contract_type === tab.key).length + vendorCount(tab.key)}
               </span>
             )}
           </button>
         ))}
       </div>
 
-      {activeTab === "vendors" && <VendorContractsPanel />}
+      {activeTab === "vendors" && <VendorContractsPanel exclude={GROUND_HANDLING} />}
+      {activeTab === GROUND_HANDLING && <VendorContractsPanel category={GROUND_HANDLING} />}
 
       <div className={activeTab === "vendors" ? "hidden" : "space-y-5"}>
       {/* Renewal Alerts */}
@@ -216,7 +226,7 @@ export default function ContractsPage() {
       <div className="bg-card rounded-lg border overflow-hidden">
         <div className="p-4 border-b flex flex-wrap items-center gap-3">
           <h2 className="text-base font-semibold text-foreground mr-auto">
-            {activeTab === "all" ? "All Contracts" : `${SERVICE_TABS.find(t => t.key === activeTab)?.label} Contracts`}
+            {activeTab === "all" ? "All Contracts" : activeTab === GROUND_HANDLING ? "Airline contracts (customers)" : `${SERVICE_TABS.find(t => t.key === activeTab)?.label} Contracts`}
           </h2>
           <div className="relative">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
