@@ -32,6 +32,7 @@
 
 - [x] Open Treasury accounts on the Treasury overview and display the shared welcome banner with name, date and live clock; authenticated root redirect, reload, desktop/mobile layout and two landing-rule tests verified.
 
-- [x] Vendor contracts and price lists (Egypt Air, EMAAS, Marsa Alam airport) under Contracts and Prices; provider cost calculated in the service report Handling tab; Egypt Air cost verified in the app, EMAAS by tests only; EAS price list not received
+- [x] Vendor contracts and price lists (Egypt Air, EMAAS, Marsa Alam airport) under Contracts and Prices; provider cost calculated in the service report Handling tab; Egypt Air cost verified in the app, EMAAS by tests only
 - [x] Copy the provider's calculated total into the report's Handling Fee; verified in the app
 - [x] Apply Marsa Alam reduced landing and parking fees (04/11/2026 - 31/03/2027) in Civil Aviation calculations; tested by rules only, not on a saved RMF report; housing is not charged at RMF by the existing rules
+- [x] EAS price list loaded (205 price lines) and EAS work orders priced; A320 at Cairo, transit, toilet, push-back with tax and passenger steps by half hours verified in the app
