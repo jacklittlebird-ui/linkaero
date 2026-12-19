@@ -32,3 +32,5 @@
 - Vendor prices live in vendor_contracts / vendor_handling_rates (match_keys link a price to work-order lines or aircraft families) and each price list's charging rules in src/lib/handlingVendorCost.ts; prices stay editable without code while rules stay tested in one place.
 - The Handling tab saves its calculated cost inside handling_work_order and the report form copies a priced provider's total into handlingFee; providers without a price list never overwrite the entered fee.
 - Vendor contracts carry a service_category that files them under the matching Contracts tab, and Vendor Prices tabs are derived from those contracts; a price list never exists without its contract.
+- Airline handling contracts keep prices and percentages in contracts.handling_terms (JSON) and charging rules in src/lib/airlineHandlingBilling.ts; per-flight invoice inputs live in service_reports.airline_billing, read from the base table because the frozen flight view predates it.
+- Contract-billed monthly documents are saved as EGP invoices whose notes carry a printable document (__BILLDOC__); they are never classified as Security and print through the standard small invoice view.

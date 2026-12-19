@@ -1,5 +1,7 @@
 import { egpTotal, fmtEgp, hasEgpTotal } from "@/lib/invoiceEgp";
 import { X, Download, AlertTriangle } from "lucide-react";
+import { parseBillingDoc } from "@/lib/airlineHandlingBilling";
+import { BillingDocPrintView } from "@/components/invoices/BillingDocPrintView";
 
 export interface PrintableInvoice {
   invoiceNo: string;
@@ -164,7 +166,14 @@ function downloadAnnexCsv(invoiceNo: string, detail: DetailRow[]) {
 
 
 
-export default function InvoicePrintView({ invoice, onClose }: InvoicePrintViewProps) {
+export default function InvoicePrintView(props: InvoicePrintViewProps) {
+  // Invoices created from an airline handling contract carry their own lines and details.
+  const { doc } = parseBillingDoc(props.invoice.notes);
+  if (doc) return <BillingDocPrintView doc={doc} invoiceNo={props.invoice.invoiceNo} status={props.invoice.status} onClose={props.onClose} />;
+  return <StandardInvoicePrintView {...props} />;
+}
+
+function StandardInvoicePrintView({ invoice, onClose }: InvoicePrintViewProps) {
   const handlePrint = () => window.print();
   const { detail, cleanNotes, status: detailStatus, parseError } = parseDetail(invoice.notes || "");
   const isMonthlyConsolidated =

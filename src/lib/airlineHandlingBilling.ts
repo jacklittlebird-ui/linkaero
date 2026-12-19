@@ -94,7 +94,8 @@ export function delaySurchargePct(terms: HandlingTerms, hours: number): number {
 export function stationRates(terms: HandlingTerms, station: string, date: string) {
   const iata = stationToIata(station);
   const d = (date || "").slice(0, 10);
-  const period = terms.periods.find(p => (!p.from || d >= p.from) && (!p.to || d <= p.to));
+  // A report without a date yet is priced at the first period so the form can show a figure.
+  const period = d ? terms.periods.find(p => (!p.from || d >= p.from) && (!p.to || d <= p.to)) : terms.periods[0];
   return period?.rates?.[iata] ?? null;
 }
 
@@ -232,6 +233,8 @@ export type Cell = string | number | null;
 export interface DocTable { title?: string; columns: string[]; rows: Cell[][]; footer?: Cell[][]; note?: string }
 export interface BillingDoc {
   kind: "handling" | "overheads" | "ebt" | "credit";
+  /** CBE selling rate of the handling invoice; the credit note of the month must use the same one. */
+  egpRate?: number;
   title: string;
   subtitle: string;
   billTo: string[];
@@ -244,6 +247,8 @@ export interface BillingDoc {
 }
 
 const DOC_MARKER = "__BILLDOC__:";
+/** True for an invoice created from an airline handling contract (its notes carry the printable document). */
+export const isContractBillingDoc = (notes: string | null | undefined) => (notes || "").includes(DOC_MARKER);
 export const serializeBillingDoc = (text: string, doc: BillingDoc) => `${text}\n${DOC_MARKER}${JSON.stringify(doc)}`;
 export function parseBillingDoc(notes: string | null | undefined): { doc: BillingDoc | null; text: string } {
   const raw = notes || "";
@@ -306,7 +311,7 @@ export function buildHandlingDoc(c: DocContext, flights: BillingFlight[], atCost
   const total = round2(stations.reduce((s, x) => s + x.amountEgp, 0) + atCostTotal);
   const paxIn = stations.reduce((s, x) => s + x.paxIn, 0), paxOut = stations.reduce((s, x) => s + x.paxOut, 0);
   return {
-    kind: "handling", title: "INVOICE", subtitle: "Handling", billTo: [c.airline, ...c.terms.billTo],
+    kind: "handling", egpRate: c.egpRate, title: "INVOICE", subtitle: "Handling", billTo: [c.airline, ...c.terms.billTo],
     meta: [...baseMeta(c), ["Flights / Pax In / Pax Out", `${flights.length} / ${paxIn.toLocaleString()} / ${paxOut.toLocaleString()}`], rateMeta(c), dueMeta(c)],
     summary: { columns: ["Details", "Flights", "Passenger and Security Handling (USD)", "Security Extra Charges (USD)", "Amount (EGP)"], rows },
     totalLabel: "TOTAL EGP", total,

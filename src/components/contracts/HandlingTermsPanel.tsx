@@ -35,9 +35,9 @@ export function HandlingTermsPanel({ contract }: { contract: { id: string; start
   const save = async () => {
     if (!terms) return;
     setSaving(true);
-    const { error } = await supabase.from("contracts").update({ handling_terms: terms as any }).eq("id", contract.id);
+    const { data: saved, error } = await supabase.from("contracts").update({ handling_terms: terms as any }).eq("id", contract.id).select("id");
     setSaving(false);
-    if (error) { toast({ title: "Price list not saved", description: error.message, variant: "destructive" }); return; }
+    if (error || !saved?.length) { toast({ title: "Price list not saved", description: error?.message || "You need contract rights to edit the price list.", variant: "destructive" }); return; }
     setDirty(false);
     qc.invalidateQueries({ queryKey: airlineHandlingTermsKey });
     qc.invalidateQueries({ queryKey: ["contracts"] });
@@ -75,8 +75,8 @@ export function HandlingTermsPanel({ contract }: { contract: { id: string; start
         <div key={i} className="rounded-lg border overflow-hidden">
           <div className="flex flex-wrap items-end gap-3 px-3 py-2 bg-muted/30 border-b">
             <span className="text-sm font-semibold text-foreground me-auto">Station rates per flight ({terms.currency})</span>
-            <Field label="From"><DateInput className={inputCls} value={p.from} onChange={e => setPeriod(i, { from: e.target.value })} /></Field>
-            <Field label="To"><DateInput className={inputCls} value={p.to} onChange={e => setPeriod(i, { to: e.target.value })} /></Field>
+            <Field label="From"><DateInput value={p.from} onChange={e => setPeriod(i, { from: e.target.value })} /></Field>
+            <Field label="To"><DateInput value={p.to} onChange={e => setPeriod(i, { to: e.target.value })} /></Field>
             {terms.periods.length > 1 && (
               <button onClick={() => patch({ periods: terms.periods.filter((_, k) => k !== i) })} className="text-destructive hover:text-destructive/80 p-1.5" title="Remove this period"><Trash2 size={14} /></button>
             )}
@@ -135,8 +135,8 @@ export function HandlingTermsPanel({ contract }: { contract: { id: string; start
           <div className="text-sm font-semibold text-foreground">Incentive discount (credit note)</div>
           <div className="grid grid-cols-3 gap-2">
             <Field label="Discount %"><Num value={terms.incentive.pct} onChange={v => patch({ incentive: { ...terms.incentive, pct: v } })} /></Field>
-            <Field label="From"><DateInput className={inputCls} value={terms.incentive.from} onChange={e => patch({ incentive: { ...terms.incentive, from: e.target.value } })} /></Field>
-            <Field label="To"><DateInput className={inputCls} value={terms.incentive.to} onChange={e => patch({ incentive: { ...terms.incentive, to: e.target.value } })} /></Field>
+            <Field label="From"><DateInput value={terms.incentive.from} onChange={e => patch({ incentive: { ...terms.incentive, from: e.target.value } })} /></Field>
+            <Field label="To"><DateInput value={terms.incentive.to} onChange={e => patch({ incentive: { ...terms.incentive, to: e.target.value } })} /></Field>
           </div>
         </div>
         <div className="rounded-lg border p-3 space-y-2">

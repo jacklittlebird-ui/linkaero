@@ -36,3 +36,7 @@
 - [x] Copy the provider's calculated total into the report's Handling Fee; verified in the app
 - [x] Apply Marsa Alam reduced landing and parking fees (04/11/2026 - 31/03/2027) in Civil Aviation calculations; tested by rules only, not on a saved RMF report; housing is not charged at RMF by the existing rules
 - [x] EAS price list loaded (205 price lines) and EAS work orders priced; A320 at Cairo, transit, toilet, push-back with tax and passenger steps by half hours verified in the app
+- [x] Jazeera Airways added with its ground handling contract and 2027/2028 price list; contract price list verified in the app
+- [x] Jazeera invoice rules: per-flight charge matched against all 413 sample flights and the sample credit note; report Handling tab and monthly documents verified in the app without saving a flight or an invoice
+- [ ] Create a real Jazeera monthly handling invoice from approved reports — not exercised yet; waits on the first approved Jazeera service reports
+- [ ] Real Jazeera contract number — waits on the user (LNK-CTR-2027-J9-GH is a placeholder)

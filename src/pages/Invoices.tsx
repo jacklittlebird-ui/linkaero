@@ -25,6 +25,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { useChannel } from "@/contexts/ChannelContext";
 import InvoicePrintView from "@/components/InvoicePrintView";
+import { ContractHandlingBilling } from "@/components/invoices/ContractHandlingBilling";
+import { useAirlineHandlingContracts } from "@/hooks/useAirlineHandlingTerms";
+import { isContractBillingDoc } from "@/lib/airlineHandlingBilling";
 import SecurityInvoicePrintView from "@/components/invoices/SecurityInvoicePrintView";
 import AirFranceInvoicePrintView from "@/components/invoices/AirFranceInvoicePrintView";
 import InvoiceDetailModal from "@/components/invoices/InvoiceDetailModal";
@@ -324,6 +327,7 @@ export default function InvoicesPage() {
     const isSecurity = (i: any) => {
       const no = (i.invoice_no || "").toUpperCase();
       const d = `${i.description || ""} ${i.notes || ""}`.toLowerCase();
+      if (isContractBillingDoc(i.notes)) return false;
       return no.includes("-SEC") || d.includes("security");
     };
     if (categoryTab === "handling") r = r.filter(i => !isSecurity(i));
@@ -595,8 +599,8 @@ export default function InvoicesPage() {
     subtotal: inv.subtotal, vat: inv.vat, total: inv.total, currency: inv.currency, exchange_rate: (inv as any).exchange_rate, base_currency: (inv as any).base_currency,
     status: inv.status, notes: inv.notes,
     station: inv.station, billingPeriod: inv.billing_period,
-    _isSecurity: ((inv.invoice_no || "").toUpperCase().includes("-SEC")) ||
-      `${inv.description || ""} ${inv.notes || ""}`.toLowerCase().includes("security"),
+    _isSecurity: !isContractBillingDoc(inv.notes) && (((inv.invoice_no || "").toUpperCase().includes("-SEC")) ||
+      `${inv.description || ""} ${inv.notes || ""}`.toLowerCase().includes("security")),
   });
 
   // Regenerate security invoice Annex A detail by backfilling missing
@@ -925,13 +929,16 @@ export default function InvoicesPage() {
   // Operator dropdown: MV-distinct operators (precomputed) + dispatch airlines.
   // Plain Set union — not aggregation.
   const { data: mvOperators = [] } = useInvoiceMonthlyOperators();
+  const { data: handlingContracts = [] } = useAirlineHandlingContracts();
+  const monthlyHandlingContract = handlingContracts.find(c => c.airline.trim().toLowerCase() === monthlyAirlineOperator.trim().toLowerCase()) ?? null;
   const allOperators = useMemo(() => {
     const set = new Set<string>(mvOperators);
+    for (const c of handlingContracts) set.add(c.airline);
     for (const d of dispatches || []) {
       if (d?.airline) set.add(d.airline);
     }
     return [...set].sort();
-  }, [mvOperators, dispatches]);
+  }, [mvOperators, dispatches, handlingContracts]);
 
 
   // Validation: flag service reports with missing fields or unusual values
@@ -1835,7 +1842,19 @@ export default function InvoicesPage() {
                 </button>
               </div>
 
-              {monthlyTab === "handling" && (
+              {monthlyTab === "handling" && monthlyHandlingContract && (
+                <ContractHandlingBilling
+                  key={`${monthlyHandlingContract.id}-${monthlyAirlineMonth}`}
+                  contract={monthlyHandlingContract}
+                  month={monthlyAirlineMonth}
+                  reports={monthlyAirlinePreview.reports}
+                  invoices={invoices}
+                  addInvoice={add as any}
+                  onPreview={setPrintInvoice}
+                />
+              )}
+
+              {monthlyTab === "handling" && !monthlyHandlingContract && (
               monthlyAirlinePreview.reports.length === 0 ? (
                 <div className="bg-muted/50 rounded-lg p-8 text-center text-muted-foreground">
                   <FileText size={32} className="mx-auto mb-2 opacity-40" />
