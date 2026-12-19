@@ -31,6 +31,7 @@ import { useAirlineHandlingContract } from "@/hooks/useAirlineHandlingTerms";
 import { AirlineBillingCard } from "./AirlineBillingCard";
 import { useVendorRates } from "@/hooks/useVendorRates";
 import { seasonalAirportCharge } from "@/lib/handlingVendorCost";
+import OperatorSelect from "./OperatorSelect";
 
 const handlingTypes = Constants.public.Enums.handling_type;
 const currencyOptions = ["USD", "EUR", "EGP"] as const;
@@ -332,7 +333,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
     if (storedWorkOrder.airline_billing && !data.airlineBilling) { next.airlineBilling = parseAirlineBilling(storedWorkOrder.airline_billing); changed = true; }
     if (changed) onChange(next);
   }, [storedWorkOrder]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { contract: airlineContract } = useAirlineHandlingContract(data.operator);
+  const { contract: airlineContract, isLoading: airlineContractLoading } = useAirlineHandlingContract(data.operator);
 
   const [reviewComment, setReviewComment] = useState<string>(data.reviewComment || "");
 
@@ -701,7 +702,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
             <div className="space-y-4">
               <Section title="Flight Info" icon={<Plane size={14} />}>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <FormField label={<>Account / Operator <span className="text-destructive">*</span></>}><input required aria-required="true" data-review-editable={reviewEditable ? "true" : undefined} className={`${inputCls} ${!(data.operator || "").trim() ? "border-destructive/60" : ""}`} value={data.operator || ""} onChange={e => set("operator", e.target.value)} placeholder="TRANSAVIA FRANCE" /></FormField>
+                  <OperatorSelect value={data.operator || ""} onChange={v => set("operator", v)} disabled={viewOnly} reviewEditable={reviewEditable} />
                   <FormField label="Flight Number"><input className={inputCls} value={data.flightNo || ""} onChange={e => set("flightNo", e.target.value)} placeholder="TO123/4" /></FormField>
                   <FormField label="Station">
                     {lockedStationName ? (
@@ -881,6 +882,18 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                   <FormField label="Print Operational FLT Plan Qty"><input type="number" className={inputCls} value={data.printOpsFltPlanQty || ""} onChange={e => set("printOpsFltPlanQty", +e.target.value)} /></FormField>
                 </div>
               </Section>
+            </div>
+          )}
+
+          {activeTab === "handling" && (
+            <div className="rounded-xl border bg-card p-4 mb-4 grid md:grid-cols-2 gap-4 items-end">
+              <OperatorSelect value={data.operator || ""} onChange={v => set("operator", v)} disabled={viewOnly} reviewEditable={reviewEditable} />
+              <p className="text-sm text-muted-foreground" role="status">
+                {airlineContractLoading ? "Loading handling contract…" : airlineContract
+                  ? `Contract applied: ${airlineContract.contract_no}`
+                  : data.operator ? "No active handling price list for this airline. Provider costs remain separate."
+                  : "Choose an airline to apply its handling contract."}
+              </p>
             </div>
           )}
 

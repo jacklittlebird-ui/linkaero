@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Service Report Account / Operator dropdown with active airlines; verified Jazeera contract application, switching airlines and Flight Info/Handling synchronization without saving a report; 18 focused tests pass.
 - [x] Supplier collection cheques do not require a customer or invoice; issuing bank field saves and reads back, 16 entry tests passed, temporary test voucher removed.
 - [x] Open complete all-history, all-currency details from treasury pool and metric cards; verified cash and custody with saved transactions, seven card dialogs, mobile scrolling and 27 unit tests.
 - [x] Delete all treasury vouchers, custody/advances and their linked journals; removed 33 vouchers, 28 journals and 56 journal lines; database counts and seven card dialogs verified empty after deletion.
