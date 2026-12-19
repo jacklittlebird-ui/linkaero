@@ -218,6 +218,7 @@ function formToDb(data: Partial<ReportFormData>) {
     check_in_system: data.checkInSystem || "",
     performed_by: data.performedBy || "Link Egypt",
     handling_work_order: (data.handlingWorkOrder?.provider ? data.handlingWorkOrder : null) as any,
+    ...(data.airlineBilling ? { airline_billing: data.airlineBilling as any } : {}),
     civil_aviation_fee: data.civilAviationFee || 0,
     handling_fee: data.handlingFee || 0,
     airport_charge: data.airportCharge || 0,

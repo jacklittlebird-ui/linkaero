@@ -5,6 +5,7 @@ import type { ContractRow } from "./ContractTypes";
 import { ContractStatusBadge, ContractTypeBadge } from "./ContractStatusBadge";
 import { daysUntilExpiry } from "./ContractTypes";
 import { SecurityRatesEditor } from "./SecurityRatesEditor";
+import { HandlingTermsPanel } from "./HandlingTermsPanel";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -122,6 +123,15 @@ export function ContractDetailModal({ contract: c, onClose }: Props) {
                 <Shield size={13} className="text-primary" /> Security Service Rates
               </h3>
               <SecurityRatesEditor contractId={c.id} currency={c.currency} airline={c.airline} />
+            </div>
+          )}
+
+          {(c as any).service_category !== "Security" && (
+            <div className="border-t pt-4">
+              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
+                <Receipt size={13} className="text-primary" /> Handling price list & invoice rules
+              </h3>
+              <HandlingTermsPanel contract={c as any} />
             </div>
           )}
 

@@ -1,4 +1,5 @@
 import type { HandlingWorkOrder } from "@/lib/handlingWorkOrders";
+import type { AirlineBilling } from "@/lib/airlineHandlingBilling";
 import { Constants } from "@/integrations/supabase/types";
 
 const handlingTypes = Constants.public.Enums.handling_type;
@@ -131,6 +132,8 @@ export interface ReportFormData {
   reviewedAt: string | null;
   createdVia?: string;
   handlingWorkOrder?: HandlingWorkOrder;
+  /** Invoice inputs for airlines billed from a handling contract. */
+  airlineBilling?: AirlineBilling;
 }
 
 export type ReportTab = "flight" | "passengers" | "timing" | "civil-aviation" | "handling" | "catering" | "hotac" | "fuel-handling";

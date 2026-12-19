@@ -26,6 +26,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import HandlingWorkOrderTab from "./HandlingWorkOrderTab";
 import { parseWorkOrder, stationToIata } from "@/lib/handlingWorkOrders";
+import { parseAirlineBilling } from "@/lib/airlineHandlingBilling";
+import { useAirlineHandlingContract } from "@/hooks/useAirlineHandlingTerms";
+import { AirlineBillingCard } from "./AirlineBillingCard";
 import { useVendorRates } from "@/hooks/useVendorRates";
 import { seasonalAirportCharge } from "@/lib/handlingVendorCost";
 
@@ -38,6 +41,13 @@ const stationOptions = [
   { name: "Sharm El Sheikh", vendor: "Egyptian Airports" },
   { name: "Luxor", vendor: "Egyptian Airports" },
   { name: "Aswan", vendor: "Egyptian Airports" },
+  { name: "Alexandria", vendor: "Egyptian Airports" },
+  { name: "Asyut", vendor: "Egyptian Airports" },
+  { name: "Sohag", vendor: "Egyptian Airports" },
+  { name: "Sphinx", vendor: "Egyptian Airports" },
+  { name: "New Capital", vendor: "Egyptian Airports" },
+  { name: "El Alamein", vendor: "Egyptian Airports" },
+  { name: "Marsa Alam", vendor: "Egyptian Airports" },
 ];
 
 const iataToStationName: Record<string, string> = {
@@ -51,6 +61,9 @@ const iataToStationName: Record<string, string> = {
   "ATZ": "Asyut",
   "RMF": "Marsa Alam",
   "HMB": "Sohag",
+  "SPX": "Sphinx",
+  "CCE": "New Capital",
+  "DBB": "El Alamein",
 };
 
 interface AirportChargeRow {
@@ -306,16 +319,20 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
     queryKey: ["service_report_handling_work_order", data.id],
     enabled: !!data.id,
     queryFn: async () => {
-      const { data: row, error } = await supabase.from("service_reports").select("handling_work_order").eq("id", data.id!).maybeSingle();
+      const { data: row, error } = await supabase.from("service_reports").select("handling_work_order,airline_billing").eq("id", data.id!).maybeSingle();
       if (error) throw error;
-      return row?.handling_work_order ?? null;
+      return row ?? null;
     },
   });
   useEffect(() => {
-    if (storedWorkOrder && !data.handlingWorkOrder?.provider) {
-      onChange({ ...data, handlingWorkOrder: parseWorkOrder(storedWorkOrder) });
-    }
+    if (!storedWorkOrder) return;
+    const next = { ...data };
+    let changed = false;
+    if (storedWorkOrder.handling_work_order && !data.handlingWorkOrder?.provider) { next.handlingWorkOrder = parseWorkOrder(storedWorkOrder.handling_work_order); changed = true; }
+    if (storedWorkOrder.airline_billing && !data.airlineBilling) { next.airlineBilling = parseAirlineBilling(storedWorkOrder.airline_billing); changed = true; }
+    if (changed) onChange(next);
   }, [storedWorkOrder]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { contract: airlineContract } = useAirlineHandlingContract(data.operator);
 
   const [reviewComment, setReviewComment] = useState<string>(data.reviewComment || "");
 
@@ -865,6 +882,20 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                 </div>
               </Section>
             </div>
+          )}
+
+          {activeTab === "handling" && airlineContract && (
+            <AirlineBillingCard
+              airline={airlineContract.airline}
+              terms={airlineContract.terms}
+              value={data.airlineBilling}
+              onChange={v => onChange({ ...data, airlineBilling: v })}
+              flight={{
+                station: data.station || "", date: data.arrivalDate || data.departureDate || "", handlingType: data.handlingType || "",
+                paxIn: (data.foreignPaxIn || 0) + (data.infantIn || 0), paxOut: data.totalDepartingPax || 0,
+              }}
+              readOnly={isLocked}
+            />
           )}
 
           {activeTab === "handling" && (
