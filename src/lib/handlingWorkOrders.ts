@@ -23,6 +23,7 @@ export const MILITARY_AIRPORTS: string[] = [];
 const STATION_IATA: Record<string, string> = {
   Cairo: "CAI", Alexandria: "ALY", Hurghada: "HRG", "Sharm El Sheikh": "SSH",
   Luxor: "LXR", Aswan: "ASW", Asyut: "ATZ", "Marsa Alam": "RMF", Sohag: "HMB",
+  Assiut: "ATZ", Sphinx: "SPX", "Borg El Arab": "ALY", "New Capital": "CCE", "El Alamein": "DBB",
 };
 
 export function stationToIata(station: string | null | undefined): string {

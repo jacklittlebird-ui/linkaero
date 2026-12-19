@@ -344,6 +344,64 @@ export type Database = {
           },
         ]
       }
+      airline_billing_lines: {
+        Row: {
+          airline: string
+          billing_month: string
+          cash: number
+          cost: number
+          created_at: string
+          created_by: string | null
+          details: string
+          flight_no: string
+          id: string
+          line_date: string | null
+          pos: number
+          section: string
+          service: string
+          station: string
+          surcharge_pct: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          airline: string
+          billing_month: string
+          cash?: number
+          cost?: number
+          created_at?: string
+          created_by?: string | null
+          details?: string
+          flight_no?: string
+          id?: string
+          line_date?: string | null
+          pos?: number
+          section: string
+          service?: string
+          station?: string
+          surcharge_pct?: number
+          updated_at?: string
+        }
+        Update: {
+          airline?: string
+          billing_month?: string
+          cash?: number
+          cost?: number
+          created_at?: string
+          created_by?: string | null
+          details?: string
+          flight_no?: string
+          id?: string
+          line_date?: string | null
+          pos?: number
+          section?: string
+          service?: string
+          station?: string
+          surcharge_pct?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       airline_incentives: {
         Row: {
           airline_id: string
@@ -3277,6 +3335,7 @@ export type Database = {
           currency: Database["public"]["Enums"]["currency_type"]
           default_team_size: string
           end_date: string
+          handling_terms: Json | null
           id: string
           last_renewed_at: string | null
           notes: string | null
@@ -3312,6 +3371,7 @@ export type Database = {
           currency?: Database["public"]["Enums"]["currency_type"]
           default_team_size?: string
           end_date: string
+          handling_terms?: Json | null
           id?: string
           last_renewed_at?: string | null
           notes?: string | null
@@ -3346,6 +3406,7 @@ export type Database = {
           currency?: Database["public"]["Enums"]["currency_type"]
           default_team_size?: string
           end_date?: string
+          handling_terms?: Json | null
           id?: string
           last_renewed_at?: string | null
           notes?: string | null
@@ -10430,6 +10491,7 @@ export type Database = {
       }
       service_reports: {
         Row: {
+          airline_billing: Json | null
           airport_charge: number
           arrival_date: string | null
           ata: string | null
@@ -10498,6 +10560,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          airline_billing?: Json | null
           airport_charge?: number
           arrival_date?: string | null
           ata?: string | null
@@ -10565,6 +10628,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          airline_billing?: Json | null
           airport_charge?: number
           arrival_date?: string | null
           ata?: string | null
