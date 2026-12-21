@@ -35,3 +35,5 @@
 - Airline handling contracts keep prices and percentages in contracts.handling_terms (JSON) and charging rules in src/lib/airlineHandlingBilling.ts; per-flight invoice inputs live in service_reports.airline_billing, read from the base table because the frozen flight view predates it.
 - Contract-billed monthly documents are saved as EGP invoices whose notes carry a printable document (__BILLDOC__); they are never classified as Security and print through the standard small invoice view.
 - The irregularity form PDF and the AVSEC register Excel are built from data in src/lib/irregularityReport*.ts (canvas-drawn pages, exceljs workbook), not from screenshots of the page; this keeps Arabic text and the paper layouts correct regardless of the app's styling.
+
+- Irregularity report identity is assigned by a database trigger using profile station, Cairo creation date and atomic station/year counters; immutable identity fields are omitted from client writes to keep concurrency and edit rules consistent.

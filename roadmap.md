@@ -43,4 +43,5 @@
 - [ ] Real Jazeera contract number — waits on the user (LNK-CTR-2027-J9-GH is a placeholder)
 - [x] Irregularity Reports: PDF per report in the Security Irregularity Report form and Excel record in the AVSEC register layout; form fields added, editing added; verified in the app with a test report (removed)
 
-- [ ] Irregularity report automatic station/year numbering, locked station/creation dates, full-field sorted Excel and PDF without signatures; verify server rules and downloads.
+- [x] Irregularity report station/year 000/001 numbering, locked station/creation dates, full-field sorted Excel and signature-free PDF verified in the app as a temporary test user; test reports removed.
+- [x] Existing reports renumbered as IRR-2026-LUXOR-000 and IRR-2026-RMF-000; both dates aligned with original creation.

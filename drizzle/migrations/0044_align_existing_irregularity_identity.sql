@@ -1,0 +1,6 @@
+ALTER TABLE public.irregularity_reports DISABLE TRIGGER guard_irregularity_identity;
+WITH numbered AS (SELECT id, station, (created_at AT TIME ZONE 'Africa/Cairo')::date AS day, extract(year from created_at AT TIME ZONE 'Africa/Cairo')::integer AS yr, row_number() OVER (PARTITION BY station, extract(year from created_at AT TIME ZONE 'Africa/Cairo') ORDER BY created_at,id)-1 AS n FROM public.irregularity_reports)
+UPDATE public.irregularity_reports r SET report_id='IRR-' || x.yr || '-' || x.station || '-' || lpad(x.n::text,3,'0'), incident_date=x.day, reporting_date=x.day FROM numbered x WHERE r.id=x.id;
+INSERT INTO public.irregularity_report_counters(station,report_year,last_number) SELECT station,extract(year from created_at AT TIME ZONE 'Africa/Cairo')::integer,count(*)::integer-1 FROM public.irregularity_reports GROUP BY station,extract(year from created_at AT TIME ZONE 'Africa/Cairo') ON CONFLICT(station,report_year) DO UPDATE SET last_number=GREATEST(irregularity_report_counters.last_number,excluded.last_number);
+ALTER TABLE public.irregularity_reports ENABLE TRIGGER guard_irregularity_identity;
+CREATE UNIQUE INDEX irregularity_report_id_unique ON public.irregularity_reports(report_id);
