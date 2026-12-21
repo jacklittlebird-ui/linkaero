@@ -7175,13 +7175,22 @@ export type Database = {
           airline: string
           assigned_to: string
           category: string
+          closed_by: string
           created_at: string
           description: string
           flight_no: string
           id: string
           incident_date: string
+          incident_time: string
+          investigation_required: string
+          involved_staff: NonNullable<Json>
+          place_of_irregularity: string
+          registration: string
           report_id: string
+          report_type: string
           reported_by: string
+          reported_source: string
+          reporting_date: string | null
           resolution: string
           resolved_at: string | null
           severity: string
@@ -7194,13 +7203,22 @@ export type Database = {
           airline?: string
           assigned_to?: string
           category?: string
+          closed_by?: string
           created_at?: string
           description?: string
           flight_no?: string
           id?: string
           incident_date?: string
+          incident_time?: string
+          investigation_required?: string
+          involved_staff?: NonNullable<Json>
+          place_of_irregularity?: string
+          registration?: string
           report_id?: string
+          report_type?: string
           reported_by?: string
+          reported_source?: string
+          reporting_date?: string | null
           resolution?: string
           resolved_at?: string | null
           severity?: string
@@ -7212,13 +7230,22 @@ export type Database = {
           airline?: string
           assigned_to?: string
           category?: string
+          closed_by?: string
           created_at?: string
           description?: string
           flight_no?: string
           id?: string
           incident_date?: string
+          incident_time?: string
+          investigation_required?: string
+          involved_staff?: NonNullable<Json>
+          place_of_irregularity?: string
+          registration?: string
           report_id?: string
+          report_type?: string
           reported_by?: string
+          reported_source?: string
+          reporting_date?: string | null
           resolution?: string
           resolved_at?: string | null
           severity?: string
