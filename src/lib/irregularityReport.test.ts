@@ -51,3 +51,12 @@ describe("irregularity form", () => {
     expect(staffLines({ involved_staff: five })).toHaveLength(5);
   });
 });
+
+describe("irregularity form text wrapping", () => {
+  it("keeps line breaks and wraps words to the box width", async () => {
+    const { wrapText } = await import("./irregularityReportPdf");
+    const measure = (s: string) => s.length * 10;
+    expect(wrapText(measure, "aaa bbb ccc\nddd", 70)).toEqual(["aaa bbb", "ccc", "ddd"]);
+    expect(wrapText(measure, "abcdefghij", 40)).toEqual(["abcd", "efgh", "ij"]);
+  });
+});

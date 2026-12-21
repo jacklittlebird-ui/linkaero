@@ -7,7 +7,7 @@ import { toast } from "@/hooks/use-toast";
 import { DateInput } from "@/components/ui/date-input";
 import { MaskedTimeInput } from "@/components/ui/masked-time-input";
 import {
-  type IrregularityRow, type InvolvedStaff, CLOSED_BY_NAMES, REPORT_SOURCES, REPORT_TYPES, STAFF_LINES, YES_NO,
+  type IrregularityRow, type InvolvedStaff, CLOSED_BY_NAMES, REPORT_SOURCES, REPORT_TYPES, YES_NO,
   downloadBlob, downloadRegister, reportPdfFileName, staffLines,
 } from "@/lib/irregularityReport";
 import { buildIrregularityPdf } from "@/lib/irregularityReportPdf";

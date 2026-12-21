@@ -1,97 +1,209 @@
 import logoAsset from "@/assets/link-aero-irregularity-logo.png.asset.json";
 import { formatDateDMY } from "@/lib/utils";
-import { type IrregularityRow, reportPdfFileName, staffLines } from "@/lib/irregularityReport";
+import { type IrregularityRow, staffLines } from "@/lib/irregularityReport";
 
 /**
- * The Security Irregularity Report form (V.01, 14Jun2023) on a US Letter page.
- * Sizes are taken from the Word form (1 px = 1/96 in). The form is drawn as a page
- * image so Arabic text in the description prints correctly.
+ * The Security Irregularity Report form (V.01, 14Jun2023) on US Letter pages.
+ * Sizes come from the Word form (1 px = 1/96 in). Each page is painted on a canvas so
+ * Arabic text is shaped and ordered by the browser, then placed in the PDF as an image.
  */
 const PAGE_W = 816;
 const PAGE_H = 1056;
+const LEFT = 41;
+const TABLE_W = 728;
+const BOTTOM = PAGE_H - 48;
 const HEAD_FILL = "#C5D9F0";
+const FAMILY = `Cambria, "Times New Roman", Georgia, "Noto Serif", serif`;
+const SCALE = 2;
 
-const esc = (v: unknown) =>
-  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+const HEAD_H = 24;
+const ROW_H = 29;
+const DESC_MIN_H = 419;
+const TOP_COLS = [96, 100, 108, 258, 80, 86];
+const STAFF_COLS = [24, 293, 201, 210];
 
-const CELL = "border:1px solid #000;padding:2px 6px;vertical-align:middle;";
-const th = (label: string, width: number, colspan = 1, align = "center") =>
-  `<td colspan="${colspan}" style="${CELL}background:${HEAD_FILL};font-weight:bold;font-size:16px;height:24px;width:${width}px;text-align:${align};">${label}</td>`;
-const td = (value: unknown, colspan = 1, extra = "") =>
-  `<td colspan="${colspan}" dir="auto" style="${CELL}font-size:14px;height:29px;text-align:center;word-break:break-word;${extra}">${esc(value)}</td>`;
+const isRtl = (s: string) => /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(s);
+const font = (size: number, bold = false) => `${bold ? "bold " : ""}${size}px ${FAMILY}`;
 
-export function irregularityFormHtml(r: IrregularityRow, logoUrl: string | null, descFont = 15): string {
-  const staff = staffLines(r)
-    .map((s, i) => `<tr>
-      <td style="${CELL}font-weight:bold;font-size:16px;height:29px;width:24px;">${i + 1}</td>
-      ${td(s.name, 1, "text-align:start;")}${td("")}${td(s.position)}</tr>`)
-    .join("");
-  return `
-  <div style="width:${PAGE_W}px;min-height:${PAGE_H}px;box-sizing:border-box;padding:16px 47px 40px 41px;background:#fff;color:#000;font-family:Cambria,'Times New Roman',Georgia,serif;line-height:1.25;">
-    <div style="height:101px;">${logoUrl ? `<img src="${logoUrl}" style="width:69px;height:101px;display:block;" />` : ""}</div>
-    <div style="text-align:center;font-weight:bold;font-size:24px;margin:4px 0 6px;">Security Irregularity Report</div>
-    <table style="width:728px;border-collapse:collapse;table-layout:fixed;">
-      <tr>${th("Station", 103)}${th("Flight Number", 103)}${th("Registration", 88)}${th("Place of Irregularity", 270)}${th("Date", 77)}${th("Time", 87)}</tr>
-      <tr>${td(r.station)}${td(r.flight_no)}${td(r.registration)}${td(r.place_of_irregularity)}${td(formatDateDMY(r.incident_date))}${td(r.incident_time)}</tr>
-      <tr>${th("Description of Irregularity", 728, 6, "left")}</tr>
-      <tr><td colspan="6" dir="auto" data-desc style="${CELL}height:419px;vertical-align:top;padding:6px 8px;font-size:${descFont}px;white-space:pre-wrap;word-break:break-word;">${esc(r.description)}</td></tr>
-    </table>
-    <table style="width:728px;border-collapse:collapse;table-layout:fixed;margin-top:-1px;">
-      <tr>${th("Involved Staff", 317, 2)}${th("Signature", 201)}${th("Position", 210)}</tr>
-      ${staff}
-      <tr>${th("Completed by:", 728, 4, "left")}</tr>
-      <tr>${td(r.reported_by, 4, "text-align:start;")}</tr>
-    </table>
-    <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:2px;width:728px;">
-      <span>Security Irregularity Report</span><span>V.01&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;14Jun2023</span>
-    </div>
-  </div>`;
+type Ctx = CanvasRenderingContext2D;
+
+/** Greedy word wrap; a word wider than the box is broken by characters. */
+export function wrapText(measure: (s: string) => number, text: string, maxW: number): string[] {
+  const out: string[] = [];
+  for (const para of String(text ?? "").replace(/\r/g, "").split("\n")) {
+    let line = "";
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const next = line ? `${line} ${word}` : word;
+      if (measure(next) <= maxW) { line = next; continue; }
+      if (line) out.push(line);
+      line = "";
+      let piece = "";
+      for (const ch of word) {
+        if (piece && measure(piece + ch) > maxW) { out.push(piece); piece = ch; } else piece += ch;
+      }
+      line = piece;
+    }
+    out.push(line);
+  }
+  return out;
 }
 
-async function loadLogo(): Promise<string | null> {
+function newPage() {
+  const canvas = document.createElement("canvas");
+  canvas.width = PAGE_W * SCALE;
+  canvas.height = PAGE_H * SCALE;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(SCALE, SCALE);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "#000";
+  return { canvas, ctx };
+}
+
+function box(ctx: Ctx, x: number, y: number, w: number, h: number, fill?: string) {
+  if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); }
+  ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h));
+}
+
+function line(ctx: Ctx, text: string, x: number, w: number, yMid: number, align: "left" | "center" | "start") {
+  const rtl = isRtl(text);
+  ctx.direction = rtl ? "rtl" : "ltr";
+  ctx.fillStyle = "#000";
+  const pad = 6;
+  if (align === "center") { ctx.textAlign = "center"; ctx.fillText(text, x + w / 2, yMid); }
+  else if (align === "start" && rtl) { ctx.textAlign = "right"; ctx.fillText(text, x + w - pad, yMid); }
+  else { ctx.textAlign = "left"; ctx.fillText(text, x + pad, yMid); }
+}
+
+const cellLines = (ctx: Ctx, text: string, w: number, size: number, bold = false) => {
+  ctx.font = font(size, bold);
+  return wrapText((s) => ctx.measureText(s).width, text, w - 12);
+};
+
+/** Draws one table row; returns its height (grows when a value wraps). */
+function row(
+  ctx: Ctx, y: number, widths: number[], texts: string[],
+  o: { head?: boolean; minH: number; size: number; align?: ("left" | "center" | "start")[] },
+) {
+  const lh = o.size + 3;
+  const wrapped = texts.map((t, i) => cellLines(ctx, t, widths[i], o.size, o.head));
+  const h = Math.max(o.minH, ...wrapped.map((l) => l.length * lh + 6));
+  let x = LEFT;
+  wrapped.forEach((lines, i) => {
+    box(ctx, x, y, widths[i], h, o.head ? HEAD_FILL : undefined);
+    ctx.font = font(o.size, o.head);
+    const start = y + h / 2 - ((lines.length - 1) * lh) / 2;
+    lines.forEach((t, n) => line(ctx, t, x, widths[i], start + n * lh, o.align?.[i] ?? "center"));
+    x += widths[i];
+  });
+  return h;
+}
+
+function footer(ctx: Ctx, y: number) {
+  ctx.font = font(12);
+  ctx.direction = "ltr";
+  ctx.fillStyle = "#000";
+  ctx.textAlign = "left";
+  ctx.fillText("Security Irregularity Report", LEFT, y);
+  ctx.textAlign = "right";
+  ctx.fillText("V.01     14Jun2023", LEFT + TABLE_W, y);
+}
+
+async function loadLogo(): Promise<HTMLImageElement | null> {
   try {
     const img = new Image();
     img.src = logoAsset.url;
     await img.decode();
-    const c = document.createElement("canvas");
-    c.width = img.naturalWidth; c.height = img.naturalHeight;
-    c.getContext("2d")!.drawImage(img, 0, 0);
-    return c.toDataURL("image/png");
+    return img;
   } catch {
     return null; // the form still prints without the logo
   }
 }
 
-export async function buildIrregularityPdf(r: IrregularityRow): Promise<Blob> {
-  const [{ default: html2canvas }, { default: jsPDF }, logo] = await Promise.all([
-    import("html2canvas"), import("jspdf"), loadLogo(),
-  ]);
-  const host = document.createElement("div");
-  host.style.cssText = `position:fixed;left:-10000px;top:0;width:${PAGE_W}px;background:#fff;`;
-  document.body.appendChild(host);
-  try {
-    // A long description first shrinks its text to stay on one page, then runs onto more pages.
-    let font = 15;
-    host.innerHTML = irregularityFormHtml(r, logo, font);
-    while (host.scrollHeight > PAGE_H && font > 9) {
-      font -= 1;
-      host.innerHTML = irregularityFormHtml(r, logo, font);
-    }
-    const node = host.firstElementChild as HTMLElement;
-    const canvas = await html2canvas(node, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false });
-    const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "portrait" });
-    const pageW = 612, pageH = 792;
-    const imgH = (canvas.height / canvas.width) * pageW;
-    const data = canvas.toDataURL("image/jpeg", 0.95);
-    const pages = Math.max(1, Math.ceil((imgH - 1) / pageH));
-    for (let p = 0; p < pages; p++) {
-      if (p > 0) pdf.addPage();
-      pdf.addImage(data, "JPEG", 0, -p * pageH, pageW, imgH);
-    }
-    return pdf.output("blob");
-  } finally {
-    host.remove();
+export function renderIrregularityPages(r: IrregularityRow, logo: HTMLImageElement | null): HTMLCanvasElement[] {
+  const pages: HTMLCanvasElement[] = [];
+  let { canvas, ctx } = newPage();
+  pages.push(canvas);
+
+  // Header: logo, title and the flight line.
+  if (logo) ctx.drawImage(logo, LEFT, 16, 69, 101);
+  ctx.font = font(24, true);
+  ctx.textAlign = "center";
+  ctx.direction = "ltr";
+  ctx.fillStyle = "#000";
+  ctx.fillText("Security Irregularity Report", PAGE_W / 2, 134);
+  let y = 152;
+  y += row(ctx, y, TOP_COLS, ["Station", "Flight Number", "Registration", "Place of Irregularity", "Date", "Time"], { head: true, minH: HEAD_H, size: 16 });
+  y += row(ctx, y, TOP_COLS, [r.station, r.flight_no, r.registration, r.place_of_irregularity, formatDateDMY(r.incident_date), r.incident_time].map((v) => String(v ?? "")), { minH: ROW_H, size: 14 });
+
+  // Closing block: involved staff, completed by and the form's version line.
+  const staff = staffLines(r);
+  const closingH = HEAD_H + staff.length * ROW_H + HEAD_H + ROW_H + 22;
+
+  // Description: shrink the text to keep one page; a very long one continues on further pages.
+  const descTop = y + HEAD_H;
+  const fitH = BOTTOM - closingH - descTop;
+  let size = 15;
+  let lines = cellLines(ctx, r.description || "", TABLE_W - 4, size);
+  while (lines.length * (size + 4) + 14 > fitH && size > 10) {
+    size -= 1;
+    lines = cellLines(ctx, r.description || "", TABLE_W - 4, size);
   }
+  const lh = size + 4;
+  const drawDesc = (top: number, h: number, part: string[]) => {
+    box(ctx, LEFT, top, TABLE_W, h);
+    ctx.font = font(size);
+    part.forEach((t, n) => line(ctx, t, LEFT + 2, TABLE_W - 4, top + 8 + lh / 2 + n * lh, "start"));
+  };
+  y += row(ctx, y, [TABLE_W], ["Description of Irregularity"], { head: true, minH: HEAD_H, size: 16, align: ["left"] });
+  const needed = lines.length * lh + 14;
+  if (needed <= fitH) {
+    const h = Math.max(Math.min(DESC_MIN_H, fitH), needed);
+    drawDesc(y, h, lines);
+    y += h;
+  } else {
+    let rest = lines;
+    for (;;) {
+      const room = BOTTOM - y;
+      const take = Math.max(1, Math.floor((room - 14) / lh));
+      const part = rest.slice(0, take);
+      rest = rest.slice(take);
+      const h = rest.length ? room : part.length * lh + 14;
+      drawDesc(y, h, part);
+      y += h;
+      if (!rest.length) break;
+      ({ canvas, ctx } = newPage());
+      pages.push(canvas);
+      y = 48;
+      y += row(ctx, y, [TABLE_W], ["Description of Irregularity (continued)"], { head: true, minH: HEAD_H, size: 16, align: ["left"] });
+    }
+    if (y + closingH > BOTTOM) {
+      ({ canvas, ctx } = newPage());
+      pages.push(canvas);
+      y = 48;
+    }
+  }
+
+  y += row(ctx, y, [STAFF_COLS[0] + STAFF_COLS[1], STAFF_COLS[2], STAFF_COLS[3]], ["Involved Staff", "Signature", "Position"], { head: true, minH: HEAD_H, size: 16 });
+  staff.forEach((s, i) => {
+    ctx.font = font(16, true);
+    y += row(ctx, y, STAFF_COLS, [String(i + 1), s.name, "", s.position], { minH: ROW_H, size: 14, align: ["center", "start", "center", "center"] });
+  });
+  y += row(ctx, y, [TABLE_W], ["Completed by:"], { head: true, minH: HEAD_H, size: 16, align: ["left"] });
+  y += row(ctx, y, [TABLE_W], [r.reported_by || ""], { minH: ROW_H, size: 14, align: ["start"] });
+  footer(ctx, y + 12);
+  return pages;
 }
 
-export const irregularityPdfName = reportPdfFileName;
+export async function buildIrregularityPdf(r: IrregularityRow): Promise<Blob> {
+  const [{ default: jsPDF }, logo] = await Promise.all([import("jspdf"), loadLogo()]);
+  const pages = renderIrregularityPages(r, logo);
+  const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "portrait" });
+  pages.forEach((c, i) => {
+    if (i > 0) pdf.addPage();
+    pdf.addImage(c.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 612, 792);
+  });
+  return pdf.output("blob");
+}
