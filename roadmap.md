@@ -41,3 +41,4 @@
 - [x] Jazeera invoice rules: per-flight charge matched against all 413 sample flights and the sample credit note; report Handling tab and monthly documents verified in the app without saving a flight or an invoice
 - [ ] Create a real Jazeera monthly handling invoice from approved reports — not exercised yet; waits on the first approved Jazeera service reports
 - [ ] Real Jazeera contract number — waits on the user (LNK-CTR-2027-J9-GH is a placeholder)
+- [x] Irregularity Reports: PDF per report in the Security Irregularity Report form and Excel record in the AVSEC register layout; form fields added, editing added; verified in the app with a test report (removed)
