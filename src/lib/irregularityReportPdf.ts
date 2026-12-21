@@ -16,10 +16,10 @@ const HEAD_FILL = "#C5D9F0";
 const FAMILY = `Cambria, "Times New Roman", "Liberation Serif", "DejaVu Serif", Georgia, "Noto Serif", serif`;
 const SCALE = 2;
 
-const HEAD_H = 28;
-const ROW_H = 30;
+const HEAD_H = 32;
+const ROW_H = 32;
 const DESC_MIN_H = 419;
-const TOP_COLS = [76, 114, 112, 236, 106, 84];
+const TOP_COLS = [76, 130, 124, 212, 108, 78];
 const STAFF_COLS = [24, 293, 201, 210];
 
 const isRtl = (s: string) => /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(s);
@@ -73,7 +73,7 @@ function line(ctx: Ctx, text: string, x: number, w: number, yMid: number, align:
   ctx.direction = rtl ? "rtl" : "ltr";
   ctx.fillStyle = "#000";
   const pad = 6;
-  const m = ctx.measureText(text);
+  const m = ctx.measureText(rtl ? "أغ" : "Hg");
   const ascent = m.actualBoundingBoxAscent || 9;
   const descent = m.actualBoundingBoxDescent || 2;
   const baselineY = yMid + (ascent - descent) / 2;
@@ -94,7 +94,7 @@ function row(
 ) {
   const lh = o.size + 5;
   const wrapped = texts.map((t, i) => cellLines(ctx, t, widths[i], o.size, o.head));
-  const h = Math.max(o.minH, ...wrapped.map((l) => l.length * lh + 10));
+  const h = Math.max(o.minH, ...wrapped.map((l) => l.length * lh + 14));
   let x = LEFT;
   wrapped.forEach((lines, i) => {
     box(ctx, x, y, widths[i], h, o.head ? HEAD_FILL : undefined);
@@ -143,21 +143,21 @@ export function renderIrregularityPages(r: IrregularityRow, logo: HTMLImageEleme
   ctx.textAlign = "center";
   ctx.direction = "ltr";
   ctx.fillStyle = "#000";
-  ctx.fillText("Security Irregularity Report", PAGE_W / 2, 134);
+  ctx.fillText("Security Irregularity Report", PAGE_W / 2, 130);
   let y = 152;
   y += row(ctx, y, TOP_COLS, ["Station", "Flight Number", "Registration", "Place of Irregularity", "Date", "Time"], { head: true, minH: HEAD_H, size: 14 });
   y += row(ctx, y, TOP_COLS, [r.station, r.flight_no, r.registration, r.place_of_irregularity, formatDateDMY(r.incident_date), r.incident_time].map((v) => String(v ?? "")), { minH: ROW_H, size: 13 });
 
   // Closing block: involved staff, completed by and the form's version line.
   const staff = staffLines(r);
-  const closingH = HEAD_H + staff.length * ROW_H + HEAD_H + ROW_H + 22;
+  const closingH = HEAD_H + staff.length * ROW_H + HEAD_H + ROW_H + 26;
 
   // Description: shrink the text to keep one page; a very long one continues on further pages.
   const descTop = y + HEAD_H;
   const fitH = BOTTOM - closingH - descTop;
   let size = 15;
   let lines = cellLines(ctx, r.description || "", TABLE_W - 4, size);
-  while (lines.length * (size + 4) + 14 > fitH && size > 10) {
+  while (lines.length * (size + 4) + 20 > fitH && size > 10) {
     size -= 1;
     lines = cellLines(ctx, r.description || "", TABLE_W - 4, size);
   }
@@ -169,11 +169,11 @@ export function renderIrregularityPages(r: IrregularityRow, logo: HTMLImageEleme
     ctx.rect(LEFT + 1, top + 1, TABLE_W - 2, h - 2);
     ctx.clip();
     ctx.font = font(size);
-    part.forEach((t, n) => line(ctx, t, LEFT + 2, TABLE_W - 4, top + 10 + lh / 2 + n * lh, "start"));
+    part.forEach((t, n) => line(ctx, t, LEFT + 2, TABLE_W - 4, top + 12 + lh / 2 + n * lh, "start"));
     ctx.restore();
   };
   y += row(ctx, y, [TABLE_W], ["Description of Irregularity"], { head: true, minH: HEAD_H, size: 14, align: ["left"] });
-  const needed = lines.length * lh + 14;
+  const needed = lines.length * lh + 20;
   if (needed <= fitH) {
     const h = Math.max(Math.min(DESC_MIN_H, fitH), needed);
     drawDesc(y, h, lines);
@@ -182,10 +182,10 @@ export function renderIrregularityPages(r: IrregularityRow, logo: HTMLImageEleme
     let rest = lines;
     for (;;) {
       const room = BOTTOM - y;
-      const take = Math.max(1, Math.floor((room - 14) / lh));
+      const take = Math.max(1, Math.floor((room - 20) / lh));
       const part = rest.slice(0, take);
       rest = rest.slice(take);
-      const h = rest.length ? room : part.length * lh + 14;
+      const h = rest.length ? room : part.length * lh + 20;
       drawDesc(y, h, part);
       y += h;
       if (!rest.length) break;
@@ -207,7 +207,7 @@ export function renderIrregularityPages(r: IrregularityRow, logo: HTMLImageEleme
   });
   y += row(ctx, y, [TABLE_W], ["Completed by:"], { head: true, minH: HEAD_H, size: 14, align: ["left"] });
   y += row(ctx, y, [TABLE_W], [r.reported_by || ""], { minH: ROW_H, size: 13, align: ["start"] });
-  footer(ctx, y + 18);
+  footer(ctx, y + 22);
   return pages;
 }
 
