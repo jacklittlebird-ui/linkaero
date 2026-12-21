@@ -10,6 +10,7 @@ import {
   type IrregularityRow, type InvolvedStaff, CLOSED_BY_NAMES, REPORT_SOURCES, REPORT_TYPES, YES_NO,
   downloadBlob, downloadRegister, filterByDateRange, reportPdfFileName, staffLines,
 } from "@/lib/irregularityReport";
+import { useUserStation } from "@/contexts/UserStationContext";
 import { buildIrregularityPdf } from "@/lib/irregularityReportPdf";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel,
@@ -42,12 +43,12 @@ const statusColors: Record<string, string> = {
 const inputCls = "text-sm border rounded px-2 py-1.5 bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-muted-foreground w-full";
 const selectCls = "text-sm border rounded px-2 py-1.5 bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-full";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const labelCls = "text-xs font-semibold text-muted-foreground uppercase";
 
 const emptyReport = (): Partial<IrregularityRow> => ({
-  report_id: `IRR-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
-  flight_no: "", airline: "", station: "CAI",
+  report_id: "Assigned on saving",
+  flight_no: "", airline: "", station: "",
   incident_date: today(), incident_time: "", registration: "", place_of_irregularity: "",
   severity: "Low", category: "", status: "Open",
   description: "", reported_by: "", assigned_to: "", resolution: "",
@@ -57,6 +58,7 @@ const emptyReport = (): Partial<IrregularityRow> => ({
 });
 
 export default function IrregularityReportsPage() {
+  const { station, loading: stationLoading } = useUserStation();
   const { data: reports, isLoading, add, update, remove, isAdding } = useSupabaseTable<IrregularityRow>("irregularity_reports", { stationFilter: true });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -89,7 +91,7 @@ export default function IrregularityReportsPage() {
   const { pageRows, ...pag } = usePagination(filtered, { resetKey: [statusFilter, fromDate, toDate, search] });
 
 
-  const openNew = () => { setEditId(null); setNewReport(emptyReport()); setShowAdd(true); };
+  const openNew = () => { setEditId(null); setNewReport({ ...emptyReport(), station: station || "" }); setShowAdd(true); };
   const openEdit = (r: IrregularityRow) => {
     setEditId(r.id);
     setNewReport({ ...r, reporting_date: r.reporting_date || String(r.created_at || "").slice(0, 10), involved_staff: staffLines(r) });
@@ -105,9 +107,12 @@ export default function IrregularityReportsPage() {
     }
     const { id: _id, created_at: _c, resolved_at: _r, ...fields } = newReport as any;
     delete fields.updated_at;
+    delete fields.report_id;
+    delete fields.station;
+    delete fields.incident_date;
+    delete fields.reporting_date;
     const payload = {
       ...fields,
-      reporting_date: fields.reporting_date || null,
       involved_staff: (newReport.involved_staff || []).filter(s => s.name?.trim() || s.position?.trim()),
     };
     setSaving(true);
@@ -275,9 +280,9 @@ export default function IrregularityReportsPage() {
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div><label htmlFor="irr-report_id" className={labelCls}>Report ID</label>
-                  <input id="irr-report_id" className={inputCls} value={(newReport as any).report_id || ""} onChange={e => setNewReport(d => ({ ...d, report_id: e.target.value }))} /></div>
+                  <input id="irr-report_id" className={inputCls} value={newReport.report_id || ""} readOnly /></div>
                 <div><label htmlFor="irr-station" className={labelCls}>Station</label>
-                  <input id="irr-station" className={inputCls} value={(newReport as any).station || ""} onChange={e => setNewReport(d => ({ ...d, station: e.target.value }))} /></div>
+                  <input id="irr-station" className={inputCls} value={newReport.station || ""} readOnly /></div>
                 <div><label htmlFor="irr-flight_no" className={labelCls}>Flight Number</label>
                   <input id="irr-flight_no" className={inputCls} value={(newReport as any).flight_no || ""} onChange={e => setNewReport(d => ({ ...d, flight_no: e.target.value }))} /></div>
                 <div><label htmlFor="irr-registration" className={labelCls}>Registration</label>
@@ -286,12 +291,12 @@ export default function IrregularityReportsPage() {
                   <input id="irr-airline" className={inputCls} value={(newReport as any).airline || ""} onChange={e => setNewReport(d => ({ ...d, airline: e.target.value }))} /></div>
                 <div><label htmlFor="irr-place_of_irregularity" className={labelCls}>Place of Irregularity</label>
                   <input id="irr-place_of_irregularity" className={inputCls} value={(newReport as any).place_of_irregularity || ""} onChange={e => setNewReport(d => ({ ...d, place_of_irregularity: e.target.value }))} /></div>
-                <div><label className={labelCls}>Date</label>
-                  <DateInput aria-label="Date" value={newReport.incident_date || ""} onChange={e => setNewReport(d => ({ ...d, incident_date: e.target.value }))} /></div>
+                <div><label htmlFor="irr-date" className={labelCls}>Date</label>
+                  <input id="irr-date" className={inputCls} value={formatDateDMY(newReport.incident_date || "")} readOnly /></div>
                 <div><label htmlFor="irr-time" className={labelCls}>Time (HH:MM)</label>
                   <MaskedTimeInput id="irr-time" placeholder="" className={inputCls + " h-10"} value={newReport.incident_time || ""} onChange={v => setNewReport(d => ({ ...d, incident_time: v }))} /></div>
-                <div><label className={labelCls}>Reporting Date</label>
-                  <DateInput aria-label="Reporting Date" value={newReport.reporting_date || ""} onChange={e => setNewReport(d => ({ ...d, reporting_date: e.target.value }))} /></div>
+                <div><label htmlFor="irr-reporting-date" className={labelCls}>Reporting Date</label>
+                  <input id="irr-reporting-date" className={inputCls} value={formatDateDMY(newReport.reporting_date || "")} readOnly /></div>
                 <div><label htmlFor="irr-reported_source" className={labelCls}>Airline / Staff / Other</label>
                   <select id="irr-reported_source" className={selectCls} value={(newReport as any).reported_source || ""} onChange={e => setNewReport(d => ({ ...d, reported_source: e.target.value }))}>
                     <option value="">—</option>
@@ -356,7 +361,7 @@ export default function IrregularityReportsPage() {
             </div>
             <div className="sticky bottom-0 bg-card border-t px-6 py-4 flex gap-3 justify-end rounded-b-xl">
               <button onClick={() => setShowAdd(false)} className="toolbar-btn-outline">Cancel</button>
-              <button onClick={saveNew} disabled={saving || isAdding} className="toolbar-btn-primary bg-destructive hover:bg-destructive/90 text-destructive-foreground">
+              <button onClick={saveNew} disabled={saving || isAdding || stationLoading || (!editId && !station)} className="toolbar-btn-primary bg-destructive hover:bg-destructive/90 text-destructive-foreground">
                 {saving ? "Saving…" : editId ? "Save Changes" : "Submit Report"}
               </button>
             </div>

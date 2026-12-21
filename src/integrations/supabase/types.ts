@@ -7170,6 +7170,25 @@ export type Database = {
           },
         ]
       }
+      irregularity_report_counters: {
+        Row: {
+          last_number: number
+          report_year: number
+          station: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_number: number
+          report_year: number
+          station: string
+        }
+        Update: {
+          last_number?: number
+          report_year?: number
+          station?: string
+        }
+        Relationships: []
+      }
       irregularity_reports: {
         Row: {
           airline: string

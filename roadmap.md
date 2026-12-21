@@ -42,3 +42,5 @@
 - [ ] Create a real Jazeera monthly handling invoice from approved reports — not exercised yet; waits on the first approved Jazeera service reports
 - [ ] Real Jazeera contract number — waits on the user (LNK-CTR-2027-J9-GH is a placeholder)
 - [x] Irregularity Reports: PDF per report in the Security Irregularity Report form and Excel record in the AVSEC register layout; form fields added, editing added; verified in the app with a test report (removed)
+
+- [ ] Irregularity report automatic station/year numbering, locked station/creation dates, full-field sorted Excel and PDF without signatures; verify server rules and downloads.

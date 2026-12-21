@@ -93,14 +93,16 @@ export type RegisterRow = {
   actionsTaken: string;
   investigationRequired: string;
   closedBy: string;
+  report: IrregularityRow;
 };
 
-/** Register lines, oldest occurrence first, numbered from 1 like the paper register. */
+/** Register lines grouped by station, then reporting date, with a stable tie-breaker. */
 export function registerRows(reports: IrregularityRow[]): RegisterRow[] {
   const sorted = [...reports].sort((a, b) => {
-    const d = isoDay(a.incident_date).localeCompare(isoDay(b.incident_date));
-    if (d !== 0) return d;
-    return String(a.created_at ?? "").localeCompare(String(b.created_at ?? ""));
+    return (a.station || "").localeCompare(b.station || "")
+      || (isoDay(a.reporting_date) || isoDay(a.created_at)).localeCompare(isoDay(b.reporting_date) || isoDay(b.created_at))
+      || String(a.created_at || "").localeCompare(String(b.created_at || ""))
+      || a.report_id.localeCompare(b.report_id);
   });
   return sorted.map((r, i) => ({
     serial: i + 1,
@@ -114,6 +116,7 @@ export function registerRows(reports: IrregularityRow[]): RegisterRow[] {
     actionsTaken: r.resolution || "",
     investigationRequired: r.investigation_required || "",
     closedBy: r.closed_by || "",
+    report: r,
   }));
 }
 
@@ -159,6 +162,19 @@ export async function buildRegisterWorkbook(reports: IrregularityRow[]) {
     if (st.fill) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: st.fill } };
   });
   head.getCell(6).border = border;
+  const staffCount = Math.max(STAFF_LINES, ...reports.map(r => involvedStaff(r).length));
+  const extraHeaders = ["Report ID", "Registration", "Airline", "Place of Irregularity", "Time (HH:MM)", "Severity", "Category", "Status", "Completed by", "Assigned To",
+    ...Array.from({ length: staffCount }, (_, i) => [`Involved staff ${i + 1} name`, `Involved staff ${i + 1} position`]).flat()];
+  extraHeaders.forEach((title, i) => {
+    const col = 14 + i;
+    ws.getColumn(col).width = 28;
+    const c = head.getCell(col);
+    c.value = title;
+    c.font = { name: "Verdana", size: 10, bold: true };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: BLUE } };
+    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    c.border = border;
+  });
 
   const rows = registerRows(reports);
   const DATE_FMT = "[$-409]d\\-mmm\\-yy;@";
@@ -187,12 +203,25 @@ export async function buildRegisterWorkbook(reports: IrregularityRow[]) {
       c.alignment = { horizontal: "center", vertical: "middle", wrapText: col === 10 || col === 11 };
       c.border = border;
     }
+    if (r) {
+      const d = r.report;
+      const staff = involvedStaff(d);
+      const values = [d.report_id, d.registration, d.airline, d.place_of_irregularity, d.incident_time, d.severity, d.category, d.status, d.reported_by, d.assigned_to,
+        ...Array.from({ length: staffCount }, (_, i) => [staff[i]?.name || "", staff[i]?.position || ""]).flat()];
+      values.forEach((value, i) => { row.getCell(14 + i).value = value || ""; });
+    }
+    for (let col = 14; col < 14 + extraHeaders.length; col++) {
+      const c = row.getCell(col);
+      c.font = { name: "Verdana", size: 9 };
+      c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      c.border = border;
+    }
     row.getCell(4).numFmt = DATE_FMT;
     row.getCell(7).numFmt = DATE_FMT;
     row.getCell(12).dataValidation = { type: "list", allowBlank: true, formulae: ["Sheet1!$B$2:$B$3"] };
     row.getCell(13).dataValidation = { type: "list", allowBlank: true, showErrorMessage: false, formulae: ["Sheet1!$C$2:$C$4"] };
   }
-  ws.autoFilter = { from: "A2", to: `M${lastRow}` };
+  ws.autoFilter = { from: "A2", to: { row: lastRow, column: 13 + extraHeaders.length } };
 
   // Lookup lists, as in the original file's Sheet1.
   const lists = wb.addWorksheet("Sheet1");

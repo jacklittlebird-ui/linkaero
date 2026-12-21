@@ -13,14 +13,35 @@ const base: IrregularityRow = {
 };
 
 describe("irregularity register", () => {
-  it("numbers occurrences from 1, oldest first, and maps the register columns", () => {
-    const later = { ...base, id: "2", incident_date: "2027-03-01", flight_no: "SM 10" };
+  it("numbers occurrences from 1 in reporting-date order, and maps the register columns", () => {
+    const later = { ...base, id: "2", incident_date: "2027-03-01", reporting_date: "2027-03-02", flight_no: "SM 10" };
     const rows = registerRows([later, base]);
     expect(rows.map((r) => [r.serial, r.flightNo])).toEqual([[1, "J9 501"], [2, "SM 10"]]);
     expect(rows[0]).toMatchObject({
       station: "CAI", date: "2027-02-10", reportingDate: "2027-02-11", source: "Staff", reportType: "Complaint",
       description: "Unattended bag", actionsTaken: "Bag screened", investigationRequired: "Yes", closedBy: "Ahmed Kawy",
     });
+  });
+
+  it("sorts by station before reporting date", () => {
+    const rows = registerRows([
+      { ...base, station: "RMF", reporting_date: "2027-01-01" },
+      { ...base, station: "CAI", reporting_date: "2027-03-01", id: "2" },
+      { ...base, station: "CAI", reporting_date: "2027-02-01", id: "3" },
+    ]);
+    expect(rows.map(r => [r.station, r.reportingDate])).toEqual([["CAI", "2027-02-01"], ["CAI", "2027-03-01"], ["RMF", "2027-01-01"]]);
+  });
+
+  it("exports every report form field and staff member", async () => {
+    const report = { ...base, involved_staff: Array.from({ length: 5 }, (_, i) => ({ name: `Staff ${i + 1}`, position: "Agent" })) };
+    const wb = await buildRegisterWorkbook([report]);
+    const ws = wb.getWorksheet(REGISTER_SHEET)!;
+    const headers = ws.getRow(2).values as string[];
+    const values = ws.getRow(3).values as unknown[];
+    for (const [title, value] of [["Report ID", "IRR-1"], ["Registration", "9K-CAA"], ["Airline", "Jazeera Airways"], ["Place of Irregularity", "Gate 5"], ["Time (HH:MM)", "14:30"], ["Severity", "Low"], ["Status", "Open"], ["Completed by", "Mona"], ["Involved staff 5 name", "Staff 5"], ["Involved staff 5 position", "Agent"]]) {
+      expect(headers).toContain(title);
+      expect(values[headers.indexOf(title)]).toBe(value);
+    }
   });
 
   it("falls back to the day the report was entered when no reporting date is saved", () => {

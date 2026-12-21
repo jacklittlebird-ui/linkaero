@@ -20,7 +20,7 @@ const HEAD_H = 32;
 const ROW_H = 32;
 const DESC_MIN_H = 419;
 const TOP_COLS = [76, 130, 124, 212, 108, 78];
-const STAFF_COLS = [24, 293, 201, 210];
+const STAFF_COLS = [24, 494, 210];
 
 const isRtl = (s: string) => /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(s);
 const font = (size: number, bold = false) => `${bold ? "bold " : ""}${size}px ${FAMILY}`;
@@ -201,9 +201,9 @@ export function renderIrregularityPages(r: IrregularityRow, logo: HTMLImageEleme
     }
   }
 
-  y += row(ctx, y, [STAFF_COLS[0] + STAFF_COLS[1], STAFF_COLS[2], STAFF_COLS[3]], ["Involved Staff", "Signature", "Position"], { head: true, minH: HEAD_H, size: 14 });
+  y += row(ctx, y, [STAFF_COLS[0] + STAFF_COLS[1], STAFF_COLS[2]], ["Involved Staff", "Position"], { head: true, minH: HEAD_H, size: 14 });
   staff.forEach((s, i) => {
-    y += row(ctx, y, STAFF_COLS, [String(i + 1), s.name, "", s.position], { minH: ROW_H, size: 13, align: ["center", "start", "center", "center"] });
+    y += row(ctx, y, STAFF_COLS, [String(i + 1), s.name, s.position], { minH: ROW_H, size: 13, align: ["center", "start", "center"] });
   });
   y += row(ctx, y, [TABLE_W], ["Completed by:"], { head: true, minH: HEAD_H, size: 14, align: ["left"] });
   y += row(ctx, y, [TABLE_W], [r.reported_by || ""], { minH: ROW_H, size: 13, align: ["start"] });
