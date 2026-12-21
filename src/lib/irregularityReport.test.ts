@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildRegisterWorkbook, registerRows, staffLines, REGISTER_SHEET, type IrregularityRow,
+  buildRegisterWorkbook, filterByDateRange, registerRows, staffLines, REGISTER_SHEET, type IrregularityRow,
 } from "./irregularityReport";
 
 const base: IrregularityRow = {
@@ -58,5 +58,20 @@ describe("irregularity form text wrapping", () => {
     const measure = (s: string) => s.length * 10;
     expect(wrapText(measure, "aaa bbb ccc\nddd", 70)).toEqual(["aaa bbb", "ccc", "ddd"]);
     expect(wrapText(measure, "abcdefghij", 40)).toEqual(["abcd", "efgh", "ij"]);
+  });
+});
+
+describe("irregularity date range filter", () => {
+  const items = [
+    { ...base, id: "a", incident_date: "2026-12-01" },
+    { ...base, id: "b", incident_date: "2026-12-15" },
+    { ...base, id: "c", incident_date: "2026-12-31" },
+  ];
+
+  it("filters inclusively by fromDate and toDate", () => {
+    expect(filterByDateRange(items, "2026-12-10", "2026-12-20").map((i) => i.id)).toEqual(["b"]);
+    expect(filterByDateRange(items, "2026-12-15", "").map((i) => i.id)).toEqual(["b", "c"]);
+    expect(filterByDateRange(items, "", "2026-12-15").map((i) => i.id)).toEqual(["a", "b"]);
+    expect(filterByDateRange(items, "", "").map((i) => i.id)).toEqual(["a", "b", "c"]);
   });
 });

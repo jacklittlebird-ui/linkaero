@@ -61,6 +61,21 @@ export function staffLines(r: Pick<IrregularityRow, "involved_staff">): Involved
   return list;
 }
 
+/** Filters irregularity reports by inclusive incident_date range (YYYY-MM-DD). */
+export function filterByDateRange<T extends Pick<IrregularityRow, "incident_date">>(
+  rows: T[],
+  fromDate: string,
+  toDate: string,
+): T[] {
+  if (!fromDate && !toDate) return rows;
+  return rows.filter((r) => {
+    const d = String(r.incident_date || "").slice(0, 10);
+    if (fromDate && (!d || d < fromDate)) return false;
+    if (toDate && (!d || d > toDate)) return false;
+    return true;
+  });
+}
+
 const isoDay = (v?: string | null) => {
   const m = String(v ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? `${m[1]}-${m[2]}-${m[3]}` : "";

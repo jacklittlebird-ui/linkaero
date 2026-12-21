@@ -8,7 +8,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { MaskedTimeInput } from "@/components/ui/masked-time-input";
 import {
   type IrregularityRow, type InvolvedStaff, CLOSED_BY_NAMES, REPORT_SOURCES, REPORT_TYPES, YES_NO,
-  downloadBlob, downloadRegister, reportPdfFileName, staffLines,
+  downloadBlob, downloadRegister, filterByDateRange, reportPdfFileName, staffLines,
 } from "@/lib/irregularityReport";
 import { buildIrregularityPdf } from "@/lib/irregularityReportPdf";
 import {
@@ -60,6 +60,8 @@ export default function IrregularityReportsPage() {
   const { data: reports, isLoading, add, update, remove, isAdding } = useSupabaseTable<IrregularityRow>("irregularity_reports", { stationFilter: true });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [newReport, setNewReport] = useState<Partial<IrregularityRow>>(emptyReport());
@@ -72,6 +74,7 @@ export default function IrregularityReportsPage() {
   const filtered = useMemo(() => {
     let r = reports;
     if (statusFilter !== "All") r = r.filter(i => i.status === statusFilter);
+    if (fromDate || toDate) r = filterByDateRange(r, fromDate, toDate);
     if (search) {
       const s = search.toLowerCase();
       r = r.filter(i =>
@@ -82,8 +85,8 @@ export default function IrregularityReportsPage() {
       );
     }
     return r;
-  }, [reports, statusFilter, search]);
-  const { pageRows, ...pag } = usePagination(filtered, { resetKey: [statusFilter, search] });
+  }, [reports, statusFilter, fromDate, toDate, search]);
+  const { pageRows, ...pag } = usePagination(filtered, { resetKey: [statusFilter, fromDate, toDate, search] });
 
 
   const openNew = () => { setEditId(null); setNewReport(emptyReport()); setShowAdd(true); };
@@ -171,10 +174,28 @@ export default function IrregularityReportsPage() {
 
       {/* Search & Filters */}
       <div className="space-y-3">
-        <div className="relative max-w-md">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input type="text" placeholder="Search incidents..." value={search} onChange={e => { setSearch(e.target.value);  }}
-            className="pl-8 pr-3 py-2 text-sm border rounded-lg bg-card text-foreground placeholder:text-muted-foreground w-full focus:outline-none focus:ring-1 focus:ring-primary" />
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex-1 min-w-[220px] max-w-md">
+            <label htmlFor="ir-search" className={labelCls}>Search</label>
+            <div className="relative mt-1">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input id="ir-search" type="text" value={search} onChange={e => setSearch(e.target.value)}
+                className="pl-8 pr-3 h-10 text-sm border rounded-md bg-card text-foreground w-full focus:outline-none focus:ring-1 focus:ring-primary" />
+            </div>
+          </div>
+          <div className="w-full sm:w-48">
+            <label htmlFor="ir-from-date" className={labelCls}>From Date</label>
+            <DateInput id="ir-from-date" value={fromDate} onChange={e => setFromDate(e.target.value)} className="mt-1 !flex-nowrap" />
+          </div>
+          <div className="w-full sm:w-48">
+            <label htmlFor="ir-to-date" className={labelCls}>To Date</label>
+            <DateInput id="ir-to-date" value={toDate} onChange={e => setToDate(e.target.value)} className="mt-1 !flex-nowrap" />
+          </div>
+          {(fromDate || toDate) && (
+            <button type="button" onClick={() => { setFromDate(""); setToDate(""); }} className="toolbar-btn-outline h-10">
+              <X size={14} /> Clear dates
+            </button>
+          )}
         </div>
         {showFilters && (
           <div className="flex gap-2">

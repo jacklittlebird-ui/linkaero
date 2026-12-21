@@ -13,13 +13,13 @@ const LEFT = 41;
 const TABLE_W = 728;
 const BOTTOM = PAGE_H - 48;
 const HEAD_FILL = "#C5D9F0";
-const FAMILY = `Cambria, "Times New Roman", Georgia, "Noto Serif", serif`;
+const FAMILY = `Cambria, "Times New Roman", "Liberation Serif", "DejaVu Serif", Georgia, "Noto Serif", serif`;
 const SCALE = 2;
 
-const HEAD_H = 24;
-const ROW_H = 29;
+const HEAD_H = 28;
+const ROW_H = 30;
 const DESC_MIN_H = 419;
-const TOP_COLS = [96, 100, 108, 258, 80, 86];
+const TOP_COLS = [76, 114, 112, 236, 106, 84];
 const STAFF_COLS = [24, 293, 201, 210];
 
 const isRtl = (s: string) => /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(s);
@@ -56,7 +56,7 @@ function newPage() {
   ctx.scale(SCALE, SCALE);
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
-  ctx.textBaseline = "middle";
+  ctx.textBaseline = "alphabetic";
   ctx.lineWidth = 1;
   ctx.strokeStyle = "#000";
   return { canvas, ctx };
@@ -68,13 +68,18 @@ function box(ctx: Ctx, x: number, y: number, w: number, h: number, fill?: string
 }
 
 function line(ctx: Ctx, text: string, x: number, w: number, yMid: number, align: "left" | "center" | "start") {
+  if (!text) return;
   const rtl = isRtl(text);
   ctx.direction = rtl ? "rtl" : "ltr";
   ctx.fillStyle = "#000";
   const pad = 6;
-  if (align === "center") { ctx.textAlign = "center"; ctx.fillText(text, x + w / 2, yMid); }
-  else if (align === "start" && rtl) { ctx.textAlign = "right"; ctx.fillText(text, x + w - pad, yMid); }
-  else { ctx.textAlign = "left"; ctx.fillText(text, x + pad, yMid); }
+  const m = ctx.measureText(text);
+  const ascent = m.actualBoundingBoxAscent || 9;
+  const descent = m.actualBoundingBoxDescent || 2;
+  const baselineY = yMid + (ascent - descent) / 2;
+  if (align === "center") { ctx.textAlign = "center"; ctx.fillText(text, x + w / 2, baselineY); }
+  else if (align === "start" && rtl) { ctx.textAlign = "right"; ctx.fillText(text, x + w - pad, baselineY); }
+  else { ctx.textAlign = "left"; ctx.fillText(text, x + pad, baselineY); }
 }
 
 const cellLines = (ctx: Ctx, text: string, w: number, size: number, bold = false) => {
@@ -87,15 +92,20 @@ function row(
   ctx: Ctx, y: number, widths: number[], texts: string[],
   o: { head?: boolean; minH: number; size: number; align?: ("left" | "center" | "start")[] },
 ) {
-  const lh = o.size + 3;
+  const lh = o.size + 5;
   const wrapped = texts.map((t, i) => cellLines(ctx, t, widths[i], o.size, o.head));
-  const h = Math.max(o.minH, ...wrapped.map((l) => l.length * lh + 6));
+  const h = Math.max(o.minH, ...wrapped.map((l) => l.length * lh + 10));
   let x = LEFT;
   wrapped.forEach((lines, i) => {
     box(ctx, x, y, widths[i], h, o.head ? HEAD_FILL : undefined);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 1, y + 1, widths[i] - 2, h - 2);
+    ctx.clip();
     ctx.font = font(o.size, o.head);
     const start = y + h / 2 - ((lines.length - 1) * lh) / 2;
     lines.forEach((t, n) => line(ctx, t, x, widths[i], start + n * lh, o.align?.[i] ?? "center"));
+    ctx.restore();
     x += widths[i];
   });
   return h;
@@ -135,8 +145,8 @@ export function renderIrregularityPages(r: IrregularityRow, logo: HTMLImageEleme
   ctx.fillStyle = "#000";
   ctx.fillText("Security Irregularity Report", PAGE_W / 2, 134);
   let y = 152;
-  y += row(ctx, y, TOP_COLS, ["Station", "Flight Number", "Registration", "Place of Irregularity", "Date", "Time"], { head: true, minH: HEAD_H, size: 16 });
-  y += row(ctx, y, TOP_COLS, [r.station, r.flight_no, r.registration, r.place_of_irregularity, formatDateDMY(r.incident_date), r.incident_time].map((v) => String(v ?? "")), { minH: ROW_H, size: 14 });
+  y += row(ctx, y, TOP_COLS, ["Station", "Flight Number", "Registration", "Place of Irregularity", "Date", "Time"], { head: true, minH: HEAD_H, size: 14 });
+  y += row(ctx, y, TOP_COLS, [r.station, r.flight_no, r.registration, r.place_of_irregularity, formatDateDMY(r.incident_date), r.incident_time].map((v) => String(v ?? "")), { minH: ROW_H, size: 13 });
 
   // Closing block: involved staff, completed by and the form's version line.
   const staff = staffLines(r);
@@ -154,10 +164,15 @@ export function renderIrregularityPages(r: IrregularityRow, logo: HTMLImageEleme
   const lh = size + 4;
   const drawDesc = (top: number, h: number, part: string[]) => {
     box(ctx, LEFT, top, TABLE_W, h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(LEFT + 1, top + 1, TABLE_W - 2, h - 2);
+    ctx.clip();
     ctx.font = font(size);
-    part.forEach((t, n) => line(ctx, t, LEFT + 2, TABLE_W - 4, top + 8 + lh / 2 + n * lh, "start"));
+    part.forEach((t, n) => line(ctx, t, LEFT + 2, TABLE_W - 4, top + 10 + lh / 2 + n * lh, "start"));
+    ctx.restore();
   };
-  y += row(ctx, y, [TABLE_W], ["Description of Irregularity"], { head: true, minH: HEAD_H, size: 16, align: ["left"] });
+  y += row(ctx, y, [TABLE_W], ["Description of Irregularity"], { head: true, minH: HEAD_H, size: 14, align: ["left"] });
   const needed = lines.length * lh + 14;
   if (needed <= fitH) {
     const h = Math.max(Math.min(DESC_MIN_H, fitH), needed);
@@ -177,7 +192,7 @@ export function renderIrregularityPages(r: IrregularityRow, logo: HTMLImageEleme
       ({ canvas, ctx } = newPage());
       pages.push(canvas);
       y = 48;
-      y += row(ctx, y, [TABLE_W], ["Description of Irregularity (continued)"], { head: true, minH: HEAD_H, size: 16, align: ["left"] });
+      y += row(ctx, y, [TABLE_W], ["Description of Irregularity (continued)"], { head: true, minH: HEAD_H, size: 14, align: ["left"] });
     }
     if (y + closingH > BOTTOM) {
       ({ canvas, ctx } = newPage());
@@ -186,14 +201,13 @@ export function renderIrregularityPages(r: IrregularityRow, logo: HTMLImageEleme
     }
   }
 
-  y += row(ctx, y, [STAFF_COLS[0] + STAFF_COLS[1], STAFF_COLS[2], STAFF_COLS[3]], ["Involved Staff", "Signature", "Position"], { head: true, minH: HEAD_H, size: 16 });
+  y += row(ctx, y, [STAFF_COLS[0] + STAFF_COLS[1], STAFF_COLS[2], STAFF_COLS[3]], ["Involved Staff", "Signature", "Position"], { head: true, minH: HEAD_H, size: 14 });
   staff.forEach((s, i) => {
-    ctx.font = font(16, true);
-    y += row(ctx, y, STAFF_COLS, [String(i + 1), s.name, "", s.position], { minH: ROW_H, size: 14, align: ["center", "start", "center", "center"] });
+    y += row(ctx, y, STAFF_COLS, [String(i + 1), s.name, "", s.position], { minH: ROW_H, size: 13, align: ["center", "start", "center", "center"] });
   });
-  y += row(ctx, y, [TABLE_W], ["Completed by:"], { head: true, minH: HEAD_H, size: 16, align: ["left"] });
-  y += row(ctx, y, [TABLE_W], [r.reported_by || ""], { minH: ROW_H, size: 14, align: ["start"] });
-  footer(ctx, y + 12);
+  y += row(ctx, y, [TABLE_W], ["Completed by:"], { head: true, minH: HEAD_H, size: 14, align: ["left"] });
+  y += row(ctx, y, [TABLE_W], [r.reported_by || ""], { minH: ROW_H, size: 13, align: ["start"] });
+  footer(ctx, y + 18);
   return pages;
 }
 
