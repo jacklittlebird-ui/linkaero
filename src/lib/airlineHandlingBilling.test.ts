@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   parseHandlingTerms, flightCharge, summariseStations, creditNoteLines, overheadsSummary, ebtSummary,
-  buildHandlingDoc, parseBillingDoc, serializeBillingDoc, defaultFlightType, type BillingFlight, type BillingLine,
+  buildHandlingDoc, parseBillingDoc, serializeBillingDoc, defaultFlightType, isContractOnlyAirline, clearAuthorityCharges, type BillingFlight, type BillingLine,
 } from "./airlineHandlingBilling";
 
 // Jazeera Airways contract terms, as in the invoice guide.
@@ -49,6 +49,32 @@ describe("extra charges per flight", () => {
     expect(flightCharge(terms, f({ billing: { wheelchairs: 2 } })).wheelchairs).toBe(0);
     expect(flightCharge(terms, f({ billing: { wheelchairs: 5 } })).wheelchairs).toBe(9);
   });
+  it("charges the check-in system only when IPORT is chosen, at 0.40 per passenger out", () => {
+    expect(flightCharge(terms, f({ station: "CAI", paxOut: 150, billing: { checkin_system: "IPORT" } })).dcs).toBe(60);
+    for (const system of ["GONOW", "ALTEA", "LOCAL DCS"])
+      expect(flightCharge(terms, f({ station: "HRG", paxOut: 150, billing: { checkin_system: system } })).dcs).toBe(0);
+  });
+  it("adds the IPORT charge to the flight total", () => {
+    const without = flightCharge(terms, f({ paxOut: 150, billing: { checkin_system: "ALTEA" } })).total;
+    expect(flightCharge(terms, f({ paxOut: 150, billing: { checkin_system: "IPORT" } })).total).toBe(without + 60);
+  });
+  it("charges Wheelchairs-In plus Wheelchairs-Out above two per flight", () => {
+    expect(flightCharge(terms, f({ billing: { wheelchairs_in: 1, wheelchairs_out: 1 } })).wheelchairs).toBe(0);
+    expect(flightCharge(terms, f({ billing: { wheelchairs_in: 3, wheelchairs_out: 2 } })).wheelchairs).toBe(9);
+    expect(flightCharge(terms, f({ billing: { wheelchairs_out: 4 } })).wheelchairs).toBe(6);
+  });
+  it("always charges printing documents and security sealing", () => {
+    const c = flightCharge(terms, f({}));
+    expect(c.printing).toBe(2);
+    expect(c.sealing).toBe(1.65);
+  });
+  it("clears civil aviation and passenger-fee figures for contract-only airlines", () => {
+    expect(isContractOnlyAirline("Jazeera Airways")).toBe(true);
+    expect(isContractOnlyAirline("Air France")).toBe(false);
+    const report: Record<string, any> = { civilAviationFee: 500, landingCharge: 300, parkingCharge: 200, estimatedForeignBill: 2800, handlingFee: 90 };
+    clearAuthorityCharges(report);
+    expect(report).toMatchObject({ civilAviationFee: 0, landingCharge: 0, parkingCharge: 0, estimatedForeignBill: 0, handlingFee: 90 });
+  });
   it("keeps security sealing apart from passenger handling", () => {
     const c = flightCharge(terms, f({ billing: { printing_docs: true, security_sealing: true } }));
     expect(c.paxHandling).toBe(51.8);
@@ -64,9 +90,9 @@ describe("monthly documents", () => {
   ];
   it("converts each station total at the CBE selling rate", () => {
     const [s] = summariseStations(terms, flights, 54.33);
-    expect(s.paxHandling).toBe(200.4);
-    expect(s.securityExtra).toBe(1.65);
-    expect(s.amountEgp).toBe(10977.38);
+    expect(s.paxHandling).toBe(204.4);
+    expect(s.securityExtra).toBe(3.3);
+    expect(s.amountEgp).toBe(11284.34);
   });
   it("gives the increased-flight discount on marked flights and 4% incentive on the rest", () => {
     const [c] = creditNoteLines(terms, summariseStations(terms, flights, 54.33), { HRG: 16 }, "2027-01", 54.33);
@@ -98,8 +124,8 @@ describe("monthly documents", () => {
   it("adds authority charges at cost to the handling invoice and survives saving", () => {
     const doc = buildHandlingDoc({ airline: "Jazeera Airways", terms, month: "2027-01", issueDate: "2027-02-01", egpRate: 54.33, invoiceNo: "X", handlingInvoiceNo: "X", stationName: s => s },
       flights, [line({ section: "at_cost", cost: 6100 })]);
-    expect(doc.total).toBe(17077.38);
+    expect(doc.total).toBe(17384.34);
     expect(doc.meta.find(m => m[0] === "Due Date")?.[1]).toBe("03/03/2027");
-    expect(parseBillingDoc(serializeBillingDoc("note", doc)).doc?.total).toBe(17077.38);
+    expect(parseBillingDoc(serializeBillingDoc("note", doc)).doc?.total).toBe(17384.34);
   });
 });

@@ -46,4 +46,4 @@
 - [x] Irregularity report station/year 000/001 numbering, locked station/creation dates, full-field sorted Excel and signature-free PDF verified in the app as a temporary test user; test reports removed.
 - [x] Existing reports renumbered as IRR-2026-LUXOR-000 and IRR-2026-RMF-000; both dates aligned with original creation.
 
-- [ ] Jazeera Airways service report rules: larger Security/Handling tabs; no Civil Aviation tab, estimated billing or parking/housing charges; delay time as HH:MM; printing and sealing always charged; check-in system provider (IPORT charged per passenger out); Wheelchairs-In/Out; Service Provider shown but locked
+- [x] Jazeera Airways service report rules: larger Security/Handling tabs; no Civil Aviation tab, estimated billing or parking/housing charges; delay time as HH:MM; printing and sealing always charged; check-in system provider (IPORT charged per passenger out); Wheelchairs-In/Out; Service Provider shown but locked; verified in the app on an unsaved new report as a temporary test user, not on a clearance-created flight (none exists yet)
