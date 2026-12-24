@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Show station-matching Handling schedules and saved reports in the Station portal; verify completion opens and Security stays separate.
 - [x] Unify Clearance and service-report Service Type choices, remove ALTEA, carry clearance selections into completion, and reset stale Jazeera pricing overrides on service-type changes; matching menus and pricing changes verified in the app as a temporary test user, 50 focused tests passed. No flight or invoice was saved during testing.
 - [x] Service Report Account / Operator dropdown with active airlines; verified Jazeera contract application, switching airlines and Flight Info/Handling synchronization without saving a report; 18 focused tests pass.
 - [x] Supplier collection cheques do not require a customer or invoice; issuing bank field saves and reads back, 16 entry tests passed, temporary test voucher removed.

@@ -823,9 +823,6 @@ function HandlingServiceReportContent() {
       return false;
     };
 
-    // Station portal: Handling tab must be empty — all station flights belong to Security.
-    if (isStationScoped) return [];
-
     return (dbFlights as any[])
       .filter((c: any) => getScheduleFlightNo(c))
       .filter((c: any) => !isSecurityFlight(c))
@@ -858,8 +855,6 @@ function HandlingServiceReportContent() {
   }, [dbFlights, airlineById, aircraftByReg, userStation, isStationScoped, securityFlightIds]);
 
   const mergedRows: MergedRow[] = useMemo(() => {
-    // Station portal: Handling tab must be empty — every flight at the station is Security.
-    if (isStationScoped) return [];
     const reportsByFlight = new Map<string, ReportFormData[]>();
     reports.forEach(r => {
       const key = (r.flightNo || "").trim().toLowerCase();
