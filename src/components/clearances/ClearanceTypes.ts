@@ -38,10 +38,36 @@ export type ClearanceRow = {
   created_via?: string;
 };
 
-export const CLEARANCE_TYPES = ["Arrival Handling", "Arrival Security", "Catering Only", "Departure Handling", "Departure Security", "Fuel Only", "Full Handling", "Hotel Accommodation", "Maintenance", "Maintenance Security", "Payment", "Supervision Only", "Technical Stop", "Touch & Go", "Transportation", "Turnaround Security"];
-
 export const SECURITY_CLEARANCE_TYPES = ["Arrival Security", "Departure Security", "Maintenance Security", "Turnaround Security"];
-export const HANDLING_CLEARANCE_TYPES = CLEARANCE_TYPES.filter(t => !SECURITY_CLEARANCE_TYPES.includes(t));
+export const HANDLING_CLEARANCE_TYPES = [
+  "Ambulance",
+  "Arrival Handling",
+  "AVSEC Only",
+  "Catering Only",
+  "Crew Change",
+  "Departure Handling",
+  "Diversion",
+  "Ferry In",
+  "Ferry Out",
+  "Fuel Only",
+  "Fuel Stop",
+  "Full Handling",
+  "Hotel Accommodation",
+  "Maintenance",
+  "Night Stop",
+  "Overflying",
+  "Payment",
+  "Ramp Only",
+  "Supervision Only",
+  "Technical",
+  "Technical Stop",
+  "Touch & Go",
+  "Transit",
+  "Transportation",
+  "Turn Around",
+  "VIP Hall",
+];
+export const CLEARANCE_TYPES = [...HANDLING_CLEARANCE_TYPES, ...SECURITY_CLEARANCE_TYPES].sort();
 
 export type ServiceCategory = "handling" | "security";
 
@@ -68,7 +94,7 @@ export function getAllowedServiceTypesForSkd(skdType: string | null | undefined)
 
 export const PURPOSES = ["Cargo", "Charter", "Diplomatic", "Ferry", "Medical Evacuation", "Scheduled", "Technical Stop", "VIP"];
 export const SKD_TYPES = ["ADHOC", "Cargo", "Charter", "General Aviation", "Maintenance", "Meet and Assist", "Military", "Schedule", "State", "Transportation", "VIP Lounge"];
-export const HANDLING_OPTIONS = ["Ferry", "Full Handling", "Ramp Only", "Technical", "Transit", "VIP Hall"];
+export const HANDLING_OPTIONS = HANDLING_CLEARANCE_TYPES;
 
 export const STATUS_CONFIG: Record<string, { cls: string }> = {
   Pending:   { cls: "bg-warning/15 text-warning" },

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  parseHandlingTerms, flightCharge, summariseStations, creditNoteLines, overheadsSummary, ebtSummary,
+  CHECKIN_SYSTEMS, parseHandlingTerms, flightCharge, summariseStations, creditNoteLines, overheadsSummary, ebtSummary,
   buildHandlingDoc, parseBillingDoc, serializeBillingDoc, defaultFlightType, isContractOnlyAirline, clearAuthorityCharges, type BillingFlight, type BillingLine,
 } from "./airlineHandlingBilling";
 
@@ -36,6 +36,14 @@ describe("basic handling per flight", () => {
   });
   it("suggests the flight type from the report", () => {
     expect(defaultFlightType("Technical")).toBe("Technical stop");
+    expect(defaultFlightType("Technical Stop")).toBe("Technical stop");
+    expect(defaultFlightType("Fuel Only")).toBe("Technical stop");
+    expect(defaultFlightType("Touch & Go")).toBe("Technical stop");
+    expect(defaultFlightType("Ferry In")).toBe("Ferry in / live out");
+    expect(defaultFlightType("Ferry Out")).toBe("Live in / ferry out");
+    expect(defaultFlightType("Diversion")).toBe("Diverted, no return");
+    expect(defaultFlightType("Arrival Handling")).toBe("Turnaround");
+    expect(defaultFlightType("Full Handling")).toBe("Turnaround");
     expect(defaultFlightType("Turn Around")).toBe("Turnaround");
   });
 });
@@ -50,12 +58,13 @@ describe("extra charges per flight", () => {
     expect(flightCharge(terms, f({ billing: { wheelchairs: 5 } })).wheelchairs).toBe(9);
   });
   it("charges the check-in system only when IPORT is chosen, at 0.40 per passenger out", () => {
+    expect(CHECKIN_SYSTEMS).toEqual(["IPORT", "GONOW", "LOCAL DCS"]);
     expect(flightCharge(terms, f({ station: "CAI", paxOut: 150, billing: { checkin_system: "IPORT" } })).dcs).toBe(60);
-    for (const system of ["GONOW", "ALTEA", "LOCAL DCS"])
+    for (const system of ["GONOW", "LOCAL DCS"])
       expect(flightCharge(terms, f({ station: "HRG", paxOut: 150, billing: { checkin_system: system } })).dcs).toBe(0);
   });
   it("adds the IPORT charge to the flight total", () => {
-    const without = flightCharge(terms, f({ paxOut: 150, billing: { checkin_system: "ALTEA" } })).total;
+    const without = flightCharge(terms, f({ paxOut: 150, billing: { checkin_system: "GONOW" } })).total;
     expect(flightCharge(terms, f({ paxOut: 150, billing: { checkin_system: "IPORT" } })).total).toBe(without + 60);
   });
   it("charges Wheelchairs-In plus Wheelchairs-Out above two per flight", () => {

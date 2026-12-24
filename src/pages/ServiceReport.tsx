@@ -24,6 +24,7 @@ import { useChannel } from "@/contexts/ChannelContext";
 import { useUserStation } from "@/contexts/UserStationContext";
 import { SECURITY_CLEARANCE_TYPES } from "@/components/clearances/ClearanceTypes";
 import { airlineBadgeStyle } from "@/lib/airlineColors";
+import { getTypeBadgeClass } from "@/lib/typeColors";
 import {
   ReportFormData, DelayEntry, emptyReport,
   CateringLineItem, HotacLineItem, FuelLineItem
@@ -896,6 +897,7 @@ function HandlingServiceReportContent() {
         id: undefined,
         flightNo: source.flightNo,
         operator: source.operator,
+        handlingType: (source.serviceType || emptyReport().handlingType) as HandlingType,
         aircraftType: source.aircraftType,
         registration: source.registration,
         mtow: source.mtow,
@@ -1161,7 +1163,7 @@ function HandlingServiceReportContent() {
     (dbAirportsList as any[]).forEach(a => { if (a.iata_code) set.add(a.iata_code); });
     return [...set].sort();
   }, [mergedRows, dbAirportsList]);
-  const allHandlingTypes = useMemo(() => [...new Set(mergedRows.filter(r => r.handlingType).map(r => r.handlingType))], [mergedRows]);
+  const allHandlingTypes = useMemo(() => [...new Set(mergedRows.map(r => r.handlingType || r.serviceType).filter(Boolean) as string[])].sort(), [mergedRows]);
   const allOperators = useMemo(() => [...new Set(["FlyPlus", ...mergedRows.filter(r => r.operator).map(r => r.operator)])].sort(), [mergedRows]);
 
   const rejectedCount = useMemo(
@@ -1195,7 +1197,7 @@ function HandlingServiceReportContent() {
     if (isStationView && stationTab === "rejected") r = r.filter(x => x.isLinked && x.reviewStatus === "rejected");
     if (statusFilter === "Completed") r = r.filter(x => x.isLinked);
     if (statusFilter === "Pending Completion") r = r.filter(x => !x.isLinked);
-    if (handlingFilter !== "All Types") r = r.filter(x => x.handlingType === handlingFilter);
+    if (handlingFilter !== "All Types") r = r.filter(x => (x.handlingType || x.serviceType) === handlingFilter);
     if (stationFilter !== "All Stations") r = r.filter(x => x.station === stationFilter);
     if (reviewFilter !== "All Review") r = r.filter(x => {
       const rs = String(x.reviewStatus || "").toLowerCase();
@@ -1342,7 +1344,7 @@ function HandlingServiceReportContent() {
   const handleExport = () => {
     const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({
       "Operator": r.operator,
-      "Type of Service": r.handlingType,
+      "Service Type": r.handlingType,
       "Station": r.station,
       "Aircraft Type": r.aircraftType,
       "Registration": r.registration,
@@ -1387,7 +1389,7 @@ function HandlingServiceReportContent() {
       for (const row of json) {
         const data: Partial<ReportFormData> = {
           operator: row["Operator"] || "",
-          handlingType: row["Type of Service"] || "Turn Around",
+          handlingType: row["Service Type"] || row["Type of Service"] || "Turn Around",
           station: row["Station"] || "Cairo",
           aircraftType: row["Aircraft Type"] || "",
           registration: row["Registration"] || "",
@@ -1582,7 +1584,7 @@ function HandlingServiceReportContent() {
             {allOperators.map(o => <option key={o}>{o}</option>)}
           </select>
           <select value={handlingFilter} onChange={e => { setHandlingFilter(e.target.value);  }} className="text-sm border rounded px-2 py-1.5 bg-card text-foreground">
-            <option>All Types</option>
+            <option value="All Types">All Service Types</option>
             {allHandlingTypes.map(h => <option key={h}>{h}</option>)}
           </select>
           <select value={stationFilter} onChange={e => { setStationFilter(e.target.value);  }} className="text-sm border rounded px-2 py-1.5 bg-card text-foreground">
@@ -1688,7 +1690,7 @@ function HandlingServiceReportContent() {
           <table className="w-full text-sm">
             <thead>
               <tr>
-                {["#", "OPERATOR", "FLIGHT", "REG", "TYPE", "SKD TYPE", "SERVICE TYPE", "STATION", "ROUTE", "ARR DATE", "A/C TYPE", "MTOW", "D/N", "PAX IN", "DLY", "TOTAL ($)", "PIPELINE", "ACTIONS"].map(h => (
+                {["#", "OPERATOR", "FLIGHT", "REG", "SKD TYPE", "SERVICE TYPE", "STATION", "ROUTE", "ARR DATE", "A/C TYPE", "MTOW", "D/N", "PAX IN", "DLY", "TOTAL ($)", "PIPELINE", "ACTIONS"].map(h => (
                   <th key={h} className="data-table-header px-3 py-3 text-left whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -1698,7 +1700,7 @@ function HandlingServiceReportContent() {
                 <tr><td colSpan={18} className="text-center py-16 text-muted-foreground">Loading…</td></tr>
               ) : pageData.length === 0 ? (
                 <tr>
-                  <td colSpan={18} className="text-center py-16">
+                  <td colSpan={17} className="text-center py-16">
                     <FileBarChart2 size={40} className="mx-auto text-muted-foreground/30 mb-3" />
                     <p className="font-semibold text-foreground">No Service Reports Found</p>
                     <p className="text-muted-foreground text-sm mt-1">Add a new report or upload an Excel file</p>
@@ -1712,17 +1714,16 @@ function HandlingServiceReportContent() {
                   </td>
                   <td className="px-3 py-2.5 font-mono text-xs text-foreground">{r.flightNo}</td>
                   <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground whitespace-nowrap">{r.registration || "—"}</td>
+                  <td className="px-3 py-2.5 text-foreground text-xs whitespace-nowrap">{r.skdType || "—"}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap">
-                    {r.isLinked ? (
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${statusColor[r.handlingType] || "bg-muted text-muted-foreground"}`}>
-                        {r.handlingType}
+                    {(r.handlingType || r.serviceType) ? (
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${getTypeBadgeClass(r.handlingType || r.serviceType)}`}>
+                        {r.handlingType || r.serviceType}
                       </span>
                     ) : (
                       <span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-muted text-muted-foreground">—</span>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 text-foreground text-xs whitespace-nowrap">{r.skdType || "—"}</td>
-                  <td className="px-3 py-2.5 text-foreground text-xs whitespace-nowrap">{r.serviceType || "—"}</td>
                   <td className="px-3 py-2.5 text-foreground">{r.station || "—"}</td>
                   <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">{r.route || "—"}</td>
                   <td className="px-3 py-2.5 text-foreground whitespace-nowrap">{r.arrivalDate || "—"}</td>
@@ -1804,12 +1805,15 @@ function HandlingServiceReportContent() {
                               const scopedStation = isStationScoped && userStation ? (iataToStationName[userStation] || userStation) : null;
                               setNewReport({
                                 ...emptyReport(),
-                                station: scopedStation || emptyReport().station,
+                                station: scopedStation || r.station || emptyReport().station,
                                 flightScheduleId: r.flightScheduleId,
                                 flightNo: r.flightNo,
                                 operator: r.operator,
+                                handlingType: (r.serviceType || r.handlingType || emptyReport().handlingType) as HandlingType,
+                                skdType: r.skdType || "",
                                 aircraftType: r.aircraftType,
                                 registration: r.registration,
+                                mtow: r.mtow || "",
                                 route: r.route,
                                 sta: r.sta,
                                 std: r.std,

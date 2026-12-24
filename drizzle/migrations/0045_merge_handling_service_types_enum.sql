@@ -1,0 +1,11 @@
+ALTER TYPE public.handling_type ADD VALUE IF NOT EXISTS 'Arrival Handling';
+ALTER TYPE public.handling_type ADD VALUE IF NOT EXISTS 'Catering Only';
+ALTER TYPE public.handling_type ADD VALUE IF NOT EXISTS 'Departure Handling';
+ALTER TYPE public.handling_type ADD VALUE IF NOT EXISTS 'Fuel Only';
+ALTER TYPE public.handling_type ADD VALUE IF NOT EXISTS 'Hotel Accommodation';
+ALTER TYPE public.handling_type ADD VALUE IF NOT EXISTS 'Maintenance';
+ALTER TYPE public.handling_type ADD VALUE IF NOT EXISTS 'Payment';
+ALTER TYPE public.handling_type ADD VALUE IF NOT EXISTS 'Supervision Only';
+ALTER TYPE public.handling_type ADD VALUE IF NOT EXISTS 'Technical Stop';
+ALTER TYPE public.handling_type ADD VALUE IF NOT EXISTS 'Touch & Go';
+ALTER TYPE public.handling_type ADD VALUE IF NOT EXISTS 'Transportation';

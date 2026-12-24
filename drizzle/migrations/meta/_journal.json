@@ -316,6 +316,13 @@
       "when": 1797864284151,
       "tag": "0044_align_existing_irregularity_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798114874782,
+      "tag": "0045_merge_handling_service_types_enum",
+      "breakpoints": true
     }
   ]
 }

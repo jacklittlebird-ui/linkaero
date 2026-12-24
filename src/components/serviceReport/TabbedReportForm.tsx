@@ -33,8 +33,8 @@ import { AirlineBillingCard } from "./AirlineBillingCard";
 import { useVendorRates } from "@/hooks/useVendorRates";
 import { seasonalAirportCharge } from "@/lib/handlingVendorCost";
 import OperatorSelect from "./OperatorSelect";
+import { HANDLING_CLEARANCE_TYPES } from "@/components/clearances/ClearanceTypes";
 
-const handlingTypes = Constants.public.Enums.handling_type;
 const currencyOptions = ["USD", "EUR", "EGP"] as const;
 
 const stationOptions = [
@@ -758,9 +758,10 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                   <TimeField label="STD" value={data.std || ""} onChange={v => set("std", v)} />
                   <DatePickerField label="Arrival Date" value={data.arrivalDate || ""} onChange={v => set("arrivalDate", v)} />
                   <DatePickerField label="Departure Date" value={data.departureDate || ""} onChange={v => set("departureDate", v)} />
-                  <FormField label="Handling Type">
-                    <select className={selectCls} value={data.handlingType} onChange={e => set("handlingType", e.target.value)}>
-                      {handlingTypes.map(h => <option key={h}>{h}</option>)}
+                  <FormField label="Service Type">
+                    <select className={selectCls} value={data.handlingType || "Turn Around"} onChange={e => set("handlingType", e.target.value)}>
+                      {data.handlingType && !HANDLING_CLEARANCE_TYPES.includes(data.handlingType) && <option value={data.handlingType}>{data.handlingType}</option>}
+                      {HANDLING_CLEARANCE_TYPES.map(h => <option key={h} value={h}>{h}</option>)}
                     </select>
                   </FormField>
                   <FormField label={<>SKD Type <span className="text-destructive">*</span></>}>
@@ -922,8 +923,14 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
           )}
 
           {activeTab === "handling" && (
-            <div className="rounded-xl border bg-card p-4 mb-4 grid md:grid-cols-2 gap-4 items-end">
+            <div className="rounded-xl border bg-card p-4 mb-4 grid md:grid-cols-3 gap-4 items-end">
               <OperatorSelect value={data.operator || ""} onChange={v => set("operator", v)} disabled={viewOnly} reviewEditable={reviewEditable} />
+              <FormField label="Service Type">
+                <select className={selectCls} disabled={isLocked} value={data.handlingType || "Turn Around"} onChange={e => set("handlingType", e.target.value)}>
+                  {data.handlingType && !HANDLING_CLEARANCE_TYPES.includes(data.handlingType) && <option value={data.handlingType}>{data.handlingType}</option>}
+                  {HANDLING_CLEARANCE_TYPES.map(h => <option key={h} value={h}>{h}</option>)}
+                </select>
+              </FormField>
               <p className="text-sm text-muted-foreground" role="status">
                 {airlineContractLoading ? "Loading handling contract…" : airlineContract
                   ? `Contract applied: ${airlineContract.contract_no}`

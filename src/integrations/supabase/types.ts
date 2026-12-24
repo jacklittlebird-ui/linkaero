@@ -15104,6 +15104,17 @@ export type Database = {
         | "Departure Security"
         | "Maintenance Security"
         | "Turnaround Security"
+        | "Arrival Handling"
+        | "Catering Only"
+        | "Departure Handling"
+        | "Fuel Only"
+        | "Hotel Accommodation"
+        | "Maintenance"
+        | "Payment"
+        | "Supervision Only"
+        | "Technical Stop"
+        | "Touch & Go"
+        | "Transportation"
       incentive_period: "Monthly" | "Quarterly" | "Semi-Annual" | "Annual"
       incentive_type:
         | "Volume"
@@ -15346,6 +15357,17 @@ export const Constants = {
         "Departure Security",
         "Maintenance Security",
         "Turnaround Security",
+        "Arrival Handling",
+        "Catering Only",
+        "Departure Handling",
+        "Fuel Only",
+        "Hotel Accommodation",
+        "Maintenance",
+        "Payment",
+        "Supervision Only",
+        "Technical Stop",
+        "Touch & Go",
+        "Transportation",
       ],
       incentive_period: ["Monthly", "Quarterly", "Semi-Annual", "Annual"],
       incentive_type: ["Volume", "Revenue", "Growth", "Loyalty", "Performance"],

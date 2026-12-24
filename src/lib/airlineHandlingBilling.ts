@@ -72,7 +72,7 @@ export const FLIGHT_TYPES: { name: string; pct: number; rate: RateKey }[] = [
 /** Flight type suggested from the report's handling type until the user picks one. */
 export function defaultFlightType(handlingType: string | null | undefined): string {
   const h = (handlingType || "").toLowerCase();
-  if (h.includes("technical") || h.includes("fuel stop")) return "Technical stop";
+  if (h.includes("technical") || h.includes("fuel stop") || h.includes("fuel only") || h.includes("touch & go")) return "Technical stop";
   if (h.includes("ferry in")) return "Ferry in / live out";
   if (h.includes("ferry out")) return "Live in / ferry out";
   if (h.includes("diversion")) return "Diverted, no return";
@@ -119,7 +119,7 @@ export interface AirlineBilling {
 }
 export const parseAirlineBilling = (raw: unknown): AirlineBilling => (raw && typeof raw === "object" ? (raw as AirlineBilling) : {});
 
-export const CHECKIN_SYSTEMS = ["IPORT", "GONOW", "ALTEA", "LOCAL DCS"] as const;
+export const CHECKIN_SYSTEMS = ["IPORT", "GONOW", "LOCAL DCS"] as const;
 /** The check-in system we provide, charged per departing passenger. */
 export const CHARGED_CHECKIN_SYSTEM = "IPORT";
 

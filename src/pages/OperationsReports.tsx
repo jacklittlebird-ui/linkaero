@@ -479,7 +479,7 @@ export default function OperationsReportsPage() {
     { key: "flight_number_out", label: "Flight Out" },
     { key: "registration", label: "REG" },
     { key: "aircraft_type", label: "A/C Type" },
-    { key: "handling_type", label: "Handling Type" },
+    { key: "handling_type", label: "Service Type" },
     { key: "day_night", label: "Day/Night" },
     { key: "mtow", label: "MTOW" },
   ];
@@ -648,7 +648,7 @@ export default function OperationsReportsPage() {
       doc.addPage();
       cursorY = 60;
       section("Handling");
-      addBreakdown("Handling — By Handling Type", handlingByType, [{ key: "pax", label: "PAX" }]);
+      addBreakdown("Handling — By Service Type", handlingByType, [{ key: "pax", label: "PAX" }]);
       addBreakdown("Handling — By Airline", handlingByAirline);
       addBreakdown("Handling — By Station", handlingByStation);
       addBreakdown("Handling — Day vs Night", handlingByDayNight);
@@ -872,7 +872,7 @@ export default function OperationsReportsPage() {
 
         <TabsContent value="handling" className="space-y-4 mt-4">
           <StatsTable
-            title="Handling — By Handling Type"
+            title="Handling — By Service Type"
             rows={handlingByType}
             valueCols={[{ key: "pax", label: "PAX", format: fmtNum }]}
             activeKey={typeFilter !== "all" ? typeFilter : null}

@@ -578,7 +578,7 @@ export default function ClearancesPage() {
             fields={[
               { key: "search", kind: "text", label: "Search" },
               { key: "airline", kind: "select", label: "Airline", options: (airlines || []).slice().sort((a: any, b: any) => a.name.localeCompare(b.name)).map((a: any) => ({ value: a.id, label: a.code ? `${a.code} – ${a.name}` : a.name })) },
-              { key: "type", kind: "select", label: "Clearance Type", options: getClearanceTypesByCategory(serviceCategory).map(t => ({ value: t, label: t })) },
+              { key: "type", kind: "select", label: "Service Type", options: getClearanceTypesByCategory(serviceCategory).map(t => ({ value: t, label: t })) },
               { key: "status", kind: "select", label: "Status", options: [{ value: "Pending", label: "Pending" }, { value: "Approved", label: "Approved" }, { value: "Rejected", label: "Rejected" }, { value: "Expired", label: "Expired" }] },
               { key: "station", kind: "select", label: "Station", options: stations.map(s => ({ value: s, label: s })) },
               ...(registrations.length > 0 ? [{ key: "registration", kind: "select" as const, label: "Registration", options: registrations.map(r => ({ value: r, label: r })) }] : []),

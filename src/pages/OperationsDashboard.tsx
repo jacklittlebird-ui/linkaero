@@ -255,7 +255,7 @@ export default function OperationsDashboard() {
 
         <div className="bg-card rounded-lg border p-4">
           <h3 className="font-semibold text-foreground text-sm mb-3 flex items-center gap-2">
-            <FileBarChart2 size={14} className="text-violet" /> Handling Type Distribution
+            <FileBarChart2 size={14} className="text-violet" /> Service Type Distribution
           </h3>
           {handlingRadar.length > 0 ? (
             <ResponsiveContainer width="100%" height={220}>

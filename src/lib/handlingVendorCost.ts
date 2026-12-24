@@ -170,14 +170,14 @@ const lineQty = (l: WorkOrderLine | undefined): number => {
 };
 
 function egyptAirBasic(wo: HandlingWorkOrder, rates: VendorRate[], ctx: FlightCostContext, classCode: string) {
-  const ht = wo.header.handling_type || "Full Handling";
+  const ht = wo.header.handling_type || (ctx.handlingType === "Ramp Only" ? "Ramp Handling" : "Full Handling");
   if (ht === "Ground Services") return { basic: 0, note: "Ground services only: no basic handling charge" };
   const iata = stationToIata(ctx.station);
   const group = iata === "CAI" || iata === "LXR" ? "CAI_LXR" : "DOMESTIC";
   const find = (scope: string) => rates.find(r => r.item_code === classCode && (r.kind === "basic" || r.kind === "mtow")
     && (r.scope === "Flat" || (r.scope === scope && r.station_group === group)));
   const sit = wo.header.flight_situation
-    || (ctx.handlingType === "Transit" ? "Transit" : ctx.handlingType === "Technical" ? "Technical"
+    || (ctx.handlingType === "Transit" ? "Transit" : (/^Technical/i.test(ctx.handlingType) || /^Fuel/i.test(ctx.handlingType)) ? "Technical"
       : /^Ferry/.test(ctx.handlingType) ? "Ferry (In / Out)" : ctx.handlingType === "Night Stop" ? "Night Stop" : "Turnaround");
   if (ht === "Cargo Handling") {
     const kgs = parseFloat(wo.header.cargo_total_kgs || "") || (parseFloat(wo.header.cargo_off_kgs || "") || 0) + (parseFloat(wo.header.cargo_load_kgs || "") || 0);
