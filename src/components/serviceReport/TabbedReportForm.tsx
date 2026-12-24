@@ -26,7 +26,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import HandlingWorkOrderTab from "./HandlingWorkOrderTab";
 import { parseWorkOrder, stationToIata } from "@/lib/handlingWorkOrders";
-import { parseAirlineBilling } from "@/lib/airlineHandlingBilling";
+import { clearAuthorityCharges, isContractOnlyAirline, parseAirlineBilling } from "@/lib/airlineHandlingBilling";
+import { durationToMinutes, maskDuration, minutesToDuration } from "@/lib/duration";
 import { useAirlineHandlingContract } from "@/hooks/useAirlineHandlingTerms";
 import { AirlineBillingCard } from "./AirlineBillingCard";
 import { useVendorRates } from "@/hooks/useVendorRates";
@@ -184,6 +185,29 @@ function TimeField({ label, value, onChange, readOnly }: { label: string; value:
   );
 }
 
+/** Delay length typed as HH:MM and kept as minutes. */
+function DelayDurationField({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
+  const [text, setText] = useState(minutesToDuration(minutes));
+  useEffect(() => {
+    setText(t => ((durationToMinutes(t) ?? 0) === (minutes || 0) ? t : minutesToDuration(minutes)));
+  }, [minutes]);
+  const invalid = text.length === 5 && durationToMinutes(text) === null;
+  return (
+    <FormField label="HH:MM">
+      <input
+        className={`${inputCls} ${invalid ? "border-destructive" : ""}`}
+        inputMode="numeric" maxLength={5} aria-invalid={invalid} value={text}
+        onChange={e => {
+          const next = maskDuration(e.target.value);
+          setText(next);
+          const mins = durationToMinutes(next);
+          if (mins !== null) onChange(mins); else if (!next) onChange(0);
+        }}
+      />
+    </FormField>
+  );
+}
+
 function isNightTime(timeStr: string, dateStr: string): boolean {
   if (!timeStr || !dateStr) return false;
   const [h] = timeStr.split(":").map(Number);
@@ -315,6 +339,12 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockedStationName]);
   const [activeTab, setActiveTab] = useState<ReportTab>("flight");
+  // Airlines billed only through their handling contract carry no civil aviation or passenger-fee charges.
+  const contractOnly = isContractOnlyAirline(data.operator);
+  const visibleTabs = REPORT_TABS.filter(t => !(contractOnly && t.key === "civil-aviation"));
+  useEffect(() => {
+    if (contractOnly && activeTab === "civil-aviation") setActiveTab("flight");
+  }, [contractOnly, activeTab]);
   // The flight-joined view predates handling_work_order, so load it from the report row directly.
   const { data: storedWorkOrder } = useQuery({
     queryKey: ["service_report_handling_work_order", data.id],
@@ -422,7 +452,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
     // Recalc financials on relevant changes
     const financialKeys: (keyof ReportFormData)[] = ["mtow", "station", "td", "co", "ob", "to", "arrivalDate"];
     const paxKeys: (keyof ReportFormData)[] = ["foreignPaxOut", "egyptianPaxOut", "infantOut"];
-    if (financialKeys.includes(key) || paxKeys.includes(key) || key === "handlingFee") {
+    if (financialKeys.includes(key) || paxKeys.includes(key) || key === "handlingFee" || key === "operator") {
       recalcFinancials(updated);
     }
     onChange(updated);
@@ -440,6 +470,12 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
     d.sitaCute = +(totalOnBoard * 1).toFixed(2);
     d.stateResourceDevFee = +(totalOnBoard * 100).toFixed(2);
     d.policeServiceFee = +(totalOnBoard * 15).toFixed(2);
+
+    if (isContractOnlyAirline(d.operator)) {
+      clearAuthorityCharges(d);
+      d.totalCost = +((d.handlingFee || 0) + (d.fuelCharge || 0) + (d.cateringCharge || 0) + (d.hotacCharge || 0)).toFixed(2);
+      return;
+    }
 
     const mtowStr = d.mtow || "";
     const tonMatch = mtowStr.match(/(\d+)/);
@@ -496,7 +532,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
   };
 
   useEffect(() => {
-    if (!airportCharges.length) return;
+    if (!airportCharges.length && !isContractOnlyAirline(data.operator)) return;
     const recalculated = { ...data };
     recalcFinancials(recalculated);
 
@@ -679,7 +715,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
 
         {/* Tab navigation */}
         <div className="px-4 pt-2 border-b flex flex-wrap gap-1 bg-card overflow-x-auto">
-          {REPORT_TABS.map(t => (
+          {visibleTabs.map(t => (
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
@@ -777,7 +813,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                   <FormField label="Total Foreign Pax OUT"><input type="number" className={readOnlyCls} value={data.totalForeignPaxOut || ""} readOnly /></FormField>
                 </div>
               </Section>
-              <Section title="Estimated Billing (Preview Only)" icon={<DollarSign size={14} />} accent="text-success" iconBg="bg-success/10">
+              {!contractOnly && <Section title="Estimated Billing (Preview Only)" icon={<DollarSign size={14} />} accent="text-success" iconBg="bg-success/10">
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   <FormField label="Estimated Foreign Pax Bill (USD)"><input type="number" step="0.01" className={readOnlyCls} value={data.estimatedForeignBill || ""} readOnly /></FormField>
                   <FormField label="Estimated Local Pax Bill (EGP)"><input type="number" step="0.01" className={readOnlyCls} value={data.estimatedLocalBill || ""} readOnly /></FormField>
@@ -787,7 +823,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                   <FormField label="State Resource Dev. Fees (EGP)"><input type="number" step="0.01" className={readOnlyCls} value={data.stateResourceDevFee || ""} readOnly /></FormField>
                   <FormField label="Police Service Fees (EGP)"><input type="number" step="0.01" className={readOnlyCls} value={data.policeServiceFee || ""} readOnly /></FormField>
                 </div>
-              </Section>
+              </Section>}
             </div>
           )}
 
@@ -803,7 +839,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                   <TimeField label="Take Off (T/O)" value={data.to || ""} onChange={v => set("to", v)} />
                 </div>
               </Section>
-              <Section title="Parking / Housing Duration" accent="text-warning" iconBg="bg-warning/10">
+              <Section title={contractOnly ? "Ground Time" : "Parking / Housing Duration"} accent="text-warning" iconBg="bg-warning/10">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <FormField label="Landing Time">
                     <input className={readOnlyCls} value={autoDayNight(data.td || "", data.arrivalDate || "") === "D" ? "Day Landing" : "Night Landing"} readOnly />
@@ -816,10 +852,12 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                     </span>
                   </FormField>
                   <FormField label="Ground Time (HH:MM)"><input className={readOnlyCls} value={data.groundTime || calcGroundTime(data.co || "", data.ob || "")} readOnly /></FormField>
+                  {!contractOnly && <>
                   <FormField label="Parking Day Hours"><input className={readOnlyCls} value={(() => { const mins = Math.round((data.parkingDayHours || 0) * 60); return mins > 0 ? `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, "0")}` : ""; })()} readOnly /></FormField>
                   <FormField label="Parking Night Hours"><input className={readOnlyCls} value={(() => { const mins = Math.round((data.parkingNightHours || 0) * 60); return mins > 0 ? `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, "0")}` : ""; })()} readOnly /></FormField>
                   <FormField label="Total Parking Time (Hrs)"><input className={readOnlyCls} value={(() => { const gt = data.groundTime || calcGroundTime(data.co || "", data.ob || ""); if (!gt) return ""; const [h, m] = gt.split(":").map(Number); if (isNaN(h) || isNaN(m)) return ""; const totalMin = Math.max(0, h * 60 + m - 120); return `${Math.floor(totalMin / 60)}:${String(totalMin % 60).padStart(2, "0")}`; })()} readOnly /></FormField>
                   <FormField label="Housing (Days)"><input type="number" step="0.01" className={readOnlyCls} value={data.housingDays || ""} readOnly /></FormField>
+                  </>}
                 </div>
               </Section>
               <Section title="Delay Codes (up to 4)" accent="text-destructive" iconBg="bg-destructive/10"
@@ -829,7 +867,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
               >
                 {delays.length === 0 && <p className="text-xs text-muted-foreground italic">No delays recorded.</p>}
                 {delays.map((d, i) => (
-                  <div key={i} className="grid grid-cols-[1fr_80px_2fr_auto] gap-2 mb-2 items-end">
+                  <div key={i} className="grid grid-cols-[1fr_96px_2fr_auto] gap-2 mb-2 items-end">
                     <FormField label={`DLY Code ${i + 1}`}>
                       <select className={selectCls} value={d.code} onChange={e => setDelay(i, "code", e.target.value)}>
                         <option value="">— Select —</option>
@@ -838,9 +876,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                         ))}
                       </select>
                     </FormField>
-                    <FormField label="Min">
-                      <input type="number" className={inputCls} value={d.timing || ""} onChange={e => setDelay(i, "timing", +e.target.value)} />
-                    </FormField>
+                    <DelayDurationField minutes={d.timing || 0} onChange={m => setDelay(i, "timing", m)} />
                     <FormField label="Explanation">
                       <input className={readOnlyCls} value={d.explanation} readOnly />
                     </FormField>
@@ -930,6 +966,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                 handlingType: data.handlingType || "", arrivalDate: data.arrivalDate || "", arrivalTime: data.co || data.td || data.sta || "",
               }}
               readOnly={isLocked}
+              providerLocked={contractOnly}
             />
           )}
 
@@ -1059,8 +1096,10 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
               >
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <FormField label="Handling Fee ($)"><input type="number" step="0.01" className={inputCls} value={data.handlingFee || ""} onChange={e => set("handlingFee", +e.target.value)} /></FormField>
+                  {!contractOnly && <>
                   <FormField label="Civil Aviation ($)"><input type="number" className={readOnlyCls} value={data.civilAviationFee || ""} readOnly /></FormField>
                   <FormField label="Airport Charge ($)"><input type="number" className={readOnlyCls} value={data.airportCharge || ""} readOnly /></FormField>
+                  </>}
                   <FormField label="Catering ($)"><input type="number" className={readOnlyCls} value={data.cateringCharge || ""} readOnly /></FormField>
                   <FormField label="HOTAC ($)"><input type="number" className={readOnlyCls} value={data.hotacCharge || ""} readOnly /></FormField>
                   <FormField label="Fuel ($)"><input type="number" className={readOnlyCls} value={data.fuelCharge || ""} readOnly /></FormField>

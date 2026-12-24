@@ -2113,12 +2113,12 @@ export default function ServiceReportPage() {
   return (
     <div className="space-y-4">
       <Tabs defaultValue={initialTab} className="w-full">
-        <TabsList className="mb-4">
-          <TabsTrigger value="security" className="gap-1.5">
-            <Shield size={14} /> Security
+        <TabsList className="mb-4 h-auto p-1.5">
+          <TabsTrigger value="security" className="gap-2 px-8 py-3 text-lg font-bold">
+            <Shield size={22} /> Security
           </TabsTrigger>
-          <TabsTrigger value="handling" className="gap-1.5">
-            <Wrench size={14} /> Handling
+          <TabsTrigger value="handling" className="gap-2 px-8 py-3 text-lg font-bold">
+            <Wrench size={22} /> Handling
           </TabsTrigger>
         </TabsList>
         <TabsContent value="security">

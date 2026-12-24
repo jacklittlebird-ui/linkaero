@@ -1,5 +1,5 @@
 import { Receipt } from "lucide-react";
-import { FLIGHT_TYPES, defaultFlightType, flightCharge, type AirlineBilling, type HandlingTerms } from "@/lib/airlineHandlingBilling";
+import { CHARGED_CHECKIN_SYSTEM, CHECKIN_SYSTEMS, FLIGHT_TYPES, billedWheelchairs, defaultFlightType, effectiveCheckinSystem, flightCharge, type AirlineBilling, type HandlingTerms } from "@/lib/airlineHandlingBilling";
 
 const inputCls = "text-sm border rounded px-2 py-1.5 bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-full";
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -24,6 +24,9 @@ export function AirlineBillingCard({ airline, terms, value, onChange, flight, re
   const paxIn = v.pax_in ?? flight.paxIn, paxOut = v.pax_out ?? flight.paxOut;
   const c = flightCharge(terms, { station: flight.station, date: flight.date, handlingType: flight.handlingType, paxIn, paxOut, billing: v });
   const numOrUndef = (s: string) => (s === "" ? undefined : Math.max(0, Number(s) || 0));
+  // An older single wheelchair count is shown as arrivals until the two counts are entered.
+  const wcIn = v.wheelchairs_in ?? v.wheelchairs;
+  const checkin = effectiveCheckinSystem(terms, flight.station, v);
 
   return (
     <div className="rounded-xl border bg-card shadow-sm overflow-hidden mb-4" data-testid="airline-billing-card">
@@ -49,8 +52,17 @@ export function AirlineBillingCard({ airline, terms, value, onChange, flight, re
           <Field label="Late arrival (hours after STA)">
             <input type="number" min="0" step="0.5" className={inputCls} disabled={readOnly} value={v.delay_hours ?? ""} onChange={e => set({ delay_hours: numOrUndef(e.target.value) })} />
           </Field>
-          <Field label="Wheelchairs">
-            <input type="number" min="0" className={inputCls} disabled={readOnly} value={v.wheelchairs ?? ""} onChange={e => set({ wheelchairs: numOrUndef(e.target.value) })} />
+          <Field label="Wheelchairs-In">
+            <input type="number" min="0" className={inputCls} disabled={readOnly} value={wcIn ?? ""} onChange={e => set({ wheelchairs_in: numOrUndef(e.target.value), wheelchairs: undefined })} />
+          </Field>
+          <Field label="Wheelchairs-Out">
+            <input type="number" min="0" className={inputCls} disabled={readOnly} value={v.wheelchairs_out ?? ""} onChange={e => set({ wheelchairs_in: wcIn, wheelchairs_out: numOrUndef(e.target.value), wheelchairs: undefined })} />
+          </Field>
+          <Field label="Check-in System provider">
+            <select className={inputCls} disabled={readOnly} value={checkin} onChange={e => set({ checkin_system: e.target.value })}>
+              <option value="">Select system</option>
+              {CHECKIN_SYSTEMS.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
           </Field>
           <Field label="Signed charge note No.">
             <input className={inputCls} disabled={readOnly} value={v.charge_note_no ?? ""} onChange={e => set({ charge_note_no: e.target.value })} />
@@ -62,21 +74,22 @@ export function AirlineBillingCard({ airline, terms, value, onChange, flight, re
             <input type="number" min="0" className={inputCls} disabled={readOnly} value={paxOut || ""} onChange={e => set({ pax_out: numOrUndef(e.target.value) })} />
           </Field>
           <div className="col-span-2 flex flex-wrap items-end gap-x-5 gap-y-2 pb-1.5">
-            {([["increased", "Increased flight (above the agreed schedule)"], ["printing_docs", "Printing documents"], ["security_sealing", "Security sealing"]] as const).map(([k, label]) => (
-              <label key={k} className="flex items-center gap-2 text-sm text-foreground">
-                <input type="checkbox" disabled={readOnly} checked={!!v[k]} onChange={e => set({ [k]: e.target.checked })} /> {label}
+            {["Printing documents", "Security sealing"].map(label => (
+              <label key={label} className="flex items-center gap-2 text-sm text-foreground">
+                <input type="checkbox" disabled checked readOnly /> {label}
               </label>
             ))}
           </div>
         </div>
         <div className="grid grid-cols-3 md:grid-cols-6 gap-2 text-sm">
-          {([[`Basic${c.delayPct ? ` (+${c.delayPct}%)` : ""}`, c.basic], ["Wheelchairs", c.wheelchairs], ["DCS", c.dcs], ["Printing docs", c.printing], ["Security sealing", c.sealing], ["Total", c.total]] as const).map(([l, n]) => (
+          {([[`Basic${c.delayPct ? ` (+${c.delayPct}%)` : ""}`, c.basic], [`Wheelchairs (${billedWheelchairs(v)})`, c.wheelchairs], [`Check-in system${checkin ? ` (${checkin})` : ""}`, c.dcs], ["Printing docs", c.printing], ["Security sealing", c.sealing], ["Total", c.total]] as const).map(([l, n]) => (
             <div key={l} className="rounded border bg-muted/30 px-2.5 py-1.5">
               <div className="text-xs text-muted-foreground">{l}</div>
               <div className="font-mono font-semibold text-foreground">{money(n)}</div>
             </div>
           ))}
         </div>
+        <p className="text-xs text-muted-foreground">{CHARGED_CHECKIN_SYSTEM} is charged at {terms.currency} {money(terms.dcs.perPaxOut)} for each passenger out; the other check-in systems are not charged.</p>
         <p className="text-xs text-muted-foreground">This is what {airline} is invoiced for the flight at month end. The provider cost below is what we pay the handling company.</p>
       </div>
     </div>

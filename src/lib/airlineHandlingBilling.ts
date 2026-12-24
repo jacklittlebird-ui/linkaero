@@ -104,7 +104,12 @@ export interface AirlineBilling {
   flight_type?: string;
   delay_hours?: number;
   increased?: boolean;
+  /** Older reports hold one wheelchair count; new ones record arrivals and departures apart. */
   wheelchairs?: number;
+  wheelchairs_in?: number;
+  wheelchairs_out?: number;
+  /** Check-in system used for the flight; only the charged one adds the per-passenger fee. */
+  checkin_system?: string;
   printing_docs?: boolean;
   security_sealing?: boolean;
   charge_note_no?: string;
@@ -113,6 +118,35 @@ export interface AirlineBilling {
   pax_out?: number;
 }
 export const parseAirlineBilling = (raw: unknown): AirlineBilling => (raw && typeof raw === "object" ? (raw as AirlineBilling) : {});
+
+export const CHECKIN_SYSTEMS = ["IPORT", "GONOW", "ALTEA", "LOCAL DCS"] as const;
+/** The check-in system we provide, charged per departing passenger. */
+export const CHARGED_CHECKIN_SYSTEM = "IPORT";
+
+/** Wheelchairs on the flight: arrivals plus departures, or the older single count. */
+export function billedWheelchairs(b: AirlineBilling): number {
+  if (b.wheelchairs_in != null || b.wheelchairs_out != null) return num(b.wheelchairs_in) + num(b.wheelchairs_out);
+  return num(b.wheelchairs);
+}
+
+/** The chosen check-in system; until one is chosen, the contract's DCS stations count as the charged system. */
+export function effectiveCheckinSystem(terms: HandlingTerms, station: string, b: AirlineBilling): string {
+  if (b.checkin_system != null) return b.checkin_system;
+  return terms.dcs.stations.includes(stationToIata(station)) ? CHARGED_CHECKIN_SYSTEM : "";
+}
+
+/** Airlines billed only through their handling contract: no civil aviation or passenger-fee estimates on their reports. */
+export const isContractOnlyAirline = (airline: string | null | undefined) => /jazeera/i.test(airline || "");
+
+/** Report figures that feed civil aviation and passenger-fee billing. */
+export const AUTHORITY_CHARGE_FIELDS = [
+  "estimatedForeignBill", "estimatedLocalBill", "intDeparturePaxTax", "developingSecSysCharge", "sitaCute",
+  "stateResourceDevFee", "policeServiceFee", "landingCharge", "parkingCharge", "housingCharge", "housingDays",
+  "parkingDayHours", "parkingNightHours", "totalParkingHours", "civilAviationFee", "airportCharge",
+] as const;
+export function clearAuthorityCharges(report: Record<string, any>) {
+  for (const k of AUTHORITY_CHARGE_FIELDS) report[k] = 0;
+}
 
 export interface BillingFlight {
   station: string; date: string; flightNo?: string; reg?: string; aircraftType?: string; route?: string;
@@ -131,10 +165,11 @@ export function flightCharge(terms: HandlingTerms, f: BillingFlight): FlightChar
   const rate = stationRates(terms, station, f.date)?.[type.rate];
   const delayPct = delaySurchargePct(terms, num(f.billing.delay_hours));
   const basic = round2(num(rate) * (type.pct / 100) * (1 + delayPct / 100));
-  const wheelchairs = round2(Math.max(0, num(f.billing.wheelchairs) - terms.wheelchairFree) * terms.wheelchairRate);
-  const dcs = terms.dcs.stations.includes(station) ? round2(num(f.paxOut) * terms.dcs.perPaxOut) : 0;
-  const printing = f.billing.printing_docs ? terms.printingDocs : 0;
-  const sealing = f.billing.security_sealing ? terms.securitySealing : 0;
+  const wheelchairs = round2(Math.max(0, billedWheelchairs(f.billing) - terms.wheelchairFree) * terms.wheelchairRate);
+  const dcs = effectiveCheckinSystem(terms, station, f.billing) === CHARGED_CHECKIN_SYSTEM ? round2(num(f.paxOut) * terms.dcs.perPaxOut) : 0;
+  // Printing documents and security sealing are part of every handled flight; a flight billed at 0% carries neither.
+  const printing = type.pct > 0 ? terms.printingDocs : 0;
+  const sealing = type.pct > 0 ? terms.securitySealing : 0;
   const paxHandling = round2(basic + wheelchairs + dcs + printing);
   return { station, flightType: type.name, delayPct, missingRate: rate == null, basic, wheelchairs, dcs, printing, sealing, paxHandling, total: round2(paxHandling + sealing) };
 }

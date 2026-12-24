@@ -40,6 +40,8 @@ interface Props {
   /** Flight details the provider price list depends on. */
   flight: FlightCostContext;
   readOnly?: boolean;
+  /** The provider stays visible but cannot be changed (airlines billed only through their contract). */
+  providerLocked?: boolean;
 }
 
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -85,7 +87,7 @@ const chargeNoteHeader = (company: string) => [
   { key: "airline_rep", label: "Airline Rep." },
 ] as { key: string; label: string; options?: string[] }[];
 
-export default function HandlingWorkOrderTab({ value, onChange, station, isMilitaryFlight, flight, readOnly }: Props) {
+export default function HandlingWorkOrderTab({ value, onChange, station, isMilitaryFlight, flight, readOnly, providerLocked }: Props) {
   const wo = value || emptyWorkOrder();
   const allowed = useMemo(() => allowedHandlingProviders({ station, isMilitaryFlight }), [station, isMilitaryFlight]);
 
@@ -205,8 +207,8 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
       <div className="sticky -top-6 z-10 bg-card border rounded-lg p-4 grid grid-cols-1 md:grid-cols-4 gap-3 shadow-sm">
         <Field label="Service Provider">
           <select
-            className={cls}
-            disabled={readOnly || allowed.length === 1}
+            className={providerLocked ? readOnlyCls : cls}
+            disabled={readOnly || providerLocked || allowed.length === 1}
             value={wo.provider}
             onChange={e => onChange({ ...emptyWorkOrder(), provider: e.target.value as HandlingProviderId })}
           >
