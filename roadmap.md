@@ -49,3 +49,6 @@
 - [x] Existing reports renumbered as IRR-2026-LUXOR-000 and IRR-2026-RMF-000; both dates aligned with original creation.
 
 - [x] Jazeera Airways service report rules: larger Security/Handling tabs; no Civil Aviation tab, estimated billing or parking/housing charges; delay time as HH:MM; printing and sealing always charged; check-in system provider (IPORT charged per passenger out); Wheelchairs-In/Out; Service Provider shown but locked; verified in the app on an unsaved new report as a temporary test user, not on a clearance-created flight (none exists yet)
+
+- [x] Station Handling save fixed (report linked to its flight, sent for review), pipeline step 1 on arrival and step 2 after saving, charges hidden in Clearance/Station/Operations for all airlines, Jazeera Flight Info without Services & Tags and Currency, validated HH:MM time boxes; verified in the app as a temporary Cairo station user (test report removed)
+- [ ] Charges still visible to Station/Operations on the Security report screens (task sheet and security report list) — not swept yet; waits on the user confirming it should be hidden there too

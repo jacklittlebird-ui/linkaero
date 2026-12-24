@@ -1,3 +1,4 @@
+import { normalizeReviewStatus } from "@/lib/statusConstants";
 import { parseWorkOrder } from "@/lib/handlingWorkOrders";
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { TablePagination, usePagination } from "@/components/ui/table-pagination";
@@ -164,7 +165,7 @@ function dbToForm(row: any, delaysByReport: Map<string, any[]>): ReportFormData 
     cateringItems: [],
     hotacItems: [],
     fuelItems: [],
-    reviewStatus: row.review_status || "pending",
+    reviewStatus: reviewStatusForUi(row.review_status),
     reviewComment: row.review_comment || "",
     reviewedBy: row.reviewed_by || "",
     reviewedAt: row.reviewed_at || null,
@@ -237,6 +238,13 @@ function formToDb(data: Partial<ReportFormData>) {
     catering_charge: data.cateringCharge || 0,
     hotac_charge: data.hotacCharge || 0,
   };
+}
+
+/** The page works with lower-case review words; the database stores the canonical spelling. */
+export function reviewStatusForUi(raw: string | null | undefined): string {
+  const canonical = normalizeReviewStatus(raw);
+  if (!canonical || canonical === "Pending Review") return "pending";
+  return canonical.toLowerCase();
 }
 
 // A merged row can be either a completed service report or a source schedule awaiting completion
@@ -870,7 +878,9 @@ function HandlingServiceReportContent() {
 
     scheduleSources.forEach(source => {
       const key = (source.flightNo || "").trim().toLowerCase();
-      const matchedReports = reportsByFlight.get(key) || [];
+      // A report linked to a flight belongs to that flight only; the same flight number
+      // on other dates must stay waiting. Older unlinked reports still match by number.
+      const matchedReports = (reportsByFlight.get(key) || []).filter(r => !r.flightScheduleId || r.flightScheduleId === source.id);
 
       if (matchedReports.length > 0) {
         matchedReports.forEach(r => {
@@ -969,6 +979,10 @@ function HandlingServiceReportContent() {
       let dbData: any = formToDb(data);
       // Phase 3B Step 2.2 — strip FS-mirror keys; insert shim for NOT NULL flight_no
       dbData = await resolveFlightMasterForWrite(dbData, data.flightScheduleId, "service_reports", "insert");
+      // A saved report goes to Operations for review; the database accepts only the canonical spelling.
+      dbData.review_status = "Pending Review";
+      // Link the report to its flight; without the link the saved report loses its flight and station.
+      if (data.flightScheduleId) dbData.flight_schedule_id = data.flightScheduleId;
       const { data: inserted, error } = await supabase.from("service_reports").insert(dbData as any).select().single();
       if (error) throw error;
       if (delays.length > 0) {
@@ -1030,7 +1044,7 @@ function HandlingServiceReportContent() {
       dbData = await resolveFlightMasterForWrite(dbData, data.flightScheduleId, "service_reports", "update");
       // Station re-saving a rejected report → flip to "modified" so Operations can re-review
       if (isStationView && data.reviewStatus === "rejected") {
-        dbData.review_status = "modified";
+        dbData.review_status = "Modified";
         dbData.reviewed_at = new Date().toISOString();
       }
       const { error } = await supabase.from("service_reports").update(dbData).eq("id", id);
@@ -1635,7 +1649,7 @@ function HandlingServiceReportContent() {
                     const slice = ids.slice(i, i + CHUNK);
                     const { error } = await supabase
                       .from("service_reports")
-                      .update({ review_status: "approved", reviewed_by: "Operations (bulk)", reviewed_at: reviewedAt } as any)
+                      .update({ review_status: "Approved", reviewed_by: "Operations (bulk)", reviewed_at: reviewedAt } as any)
                       .in("id", slice);
                     if (error) {
                       firstError = error.message;
@@ -1845,7 +1859,7 @@ function HandlingServiceReportContent() {
                             <>
                               <button onClick={async () => {
                                 const reviewedAt = new Date().toISOString();
-                                await supabase.from("service_reports").update({ review_status: "approved", reviewed_by: "Operations", reviewed_at: reviewedAt } as any).eq("id", r.id);
+                                await supabase.from("service_reports").update({ review_status: "Approved", reviewed_by: "Operations", reviewed_at: reviewedAt } as any).eq("id", r.id);
                                 if (r.flightScheduleId) {
                                   await supabase.from("flight_schedules").update({ status: "Completed" } as any).eq("id", r.flightScheduleId);
                                   queryClient.invalidateQueries({ queryKey: ["flight_schedules"] });
@@ -1853,7 +1867,7 @@ function HandlingServiceReportContent() {
                                 // Update cache in place to preserve current row order (no refetch / no re-sort)
                                 queryClient.setQueriesData({ queryKey: ["service_reports"] }, (old: any) => {
                                   if (!Array.isArray(old)) return old;
-                                  return old.map((row: any) => row.id === r.id ? { ...row, review_status: "approved", reviewed_by: "Operations", reviewed_at: reviewedAt } : row);
+                                  return old.map((row: any) => row.id === r.id ? { ...row, review_status: "Approved", reviewed_by: "Operations", reviewed_at: reviewedAt } : row);
                                 });
                                 toast({ title: "✅ Approved" });
                               }} className="text-success hover:text-success/80" title="Approve"><CheckCircle2 size={13} /></button>
@@ -1861,10 +1875,10 @@ function HandlingServiceReportContent() {
                                 const comment = prompt("Rejection reason:");
                                 if (comment === null) return;
                                 const reviewedAt = new Date().toISOString();
-                                await supabase.from("service_reports").update({ review_status: "rejected", review_comment: comment, reviewed_by: "Operations", reviewed_at: reviewedAt } as any).eq("id", r.id);
+                                await supabase.from("service_reports").update({ review_status: "Rejected", review_comment: comment, reviewed_by: "Operations", reviewed_at: reviewedAt } as any).eq("id", r.id);
                                 queryClient.setQueriesData({ queryKey: ["service_reports"] }, (old: any) => {
                                   if (!Array.isArray(old)) return old;
-                                  return old.map((row: any) => row.id === r.id ? { ...row, review_status: "rejected", review_comment: comment, reviewed_by: "Operations", reviewed_at: reviewedAt } : row);
+                                  return old.map((row: any) => row.id === r.id ? { ...row, review_status: "Rejected", review_comment: comment, reviewed_by: "Operations", reviewed_at: reviewedAt } : row);
                                 });
                                 toast({ title: "❌ Rejected", description: comment });
                               }} className="text-destructive hover:text-destructive/80" title="Reject"><XCircle size={13} /></button>
@@ -1951,7 +1965,7 @@ function HandlingServiceReportContent() {
           reviewMode={isOperationsView}
           onApprove={async (comment) => {
             const { error } = await supabase.from("service_reports").update({
-              review_status: "approved",
+              review_status: "Approved",
               review_comment: comment || "",
               reviewed_by: "Operations",
               reviewed_at: new Date().toISOString(),
@@ -1964,7 +1978,7 @@ function HandlingServiceReportContent() {
           onReject={async (comment) => {
             if (!comment.trim()) { toast({ title: "Comment required", description: "Add a reason before rejecting.", variant: "destructive" }); return; }
             const { error } = await supabase.from("service_reports").update({
-              review_status: "rejected",
+              review_status: "Rejected",
               review_comment: comment,
               reviewed_by: "Operations",
               reviewed_at: new Date().toISOString(),
