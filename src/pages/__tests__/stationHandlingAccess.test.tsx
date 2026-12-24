@@ -14,7 +14,7 @@ const fixtures = vi.hoisted(() => {
     reports: [{ id: "saved-report", flight_schedule_id: "JZR-SAVED", flight_no: "JZR-SAVED",
       station: "CAI", handling_type: "Turn Around", operator: "Jazeera Airways",
       route: "KWI/CAI/KWI", arrival_date: "2027-01-01", departure_date: "2027-01-01",
-      review_status: "pending" }],
+      review_status: "pending", pax_in: 0, crew_count: 0, total_cost: 0 }],
   };
 });
 
