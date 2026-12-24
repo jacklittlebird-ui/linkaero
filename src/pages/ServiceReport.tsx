@@ -1047,8 +1047,10 @@ function HandlingServiceReportContent() {
         dbData.review_status = "Modified";
         dbData.reviewed_at = new Date().toISOString();
       }
-      const { error } = await supabase.from("service_reports").update(dbData).eq("id", id);
+      const { data: saved, error } = await supabase.from("service_reports").update(dbData).eq("id", id).select("id");
       if (error) throw error;
+      // The database ignores a save the user is not allowed to make; never report that as saved.
+      if (!saved?.length) throw new Error("You are not allowed to change this report.");
       if (isOperationsView && data.flightScheduleId && typeof data.skdType === "string") {
         const { error: fsErr } = await supabase
           .from("flight_schedules")
@@ -1859,13 +1861,14 @@ function HandlingServiceReportContent() {
                             <>
                               <button onClick={async () => {
                                 const reviewedAt = new Date().toISOString();
-                                await supabase.from("service_reports").update({ review_status: "Approved", reviewed_by: "Operations", reviewed_at: reviewedAt } as any).eq("id", r.id);
+                                const { data: done, error } = await supabase.from("service_reports").update({ review_status: "Approved", reviewed_by: "Operations", reviewed_at: reviewedAt } as any).eq("id", r.id).select("id");
+                                if (error || !done?.length) { toast({ title: "Not approved", description: error?.message || "You are not allowed to approve this report.", variant: "destructive" }); return; }
                                 if (r.flightScheduleId) {
                                   await supabase.from("flight_schedules").update({ status: "Completed" } as any).eq("id", r.flightScheduleId);
                                   queryClient.invalidateQueries({ queryKey: ["flight_schedules"] });
                                 }
                                 // Update cache in place to preserve current row order (no refetch / no re-sort)
-                                queryClient.setQueriesData({ queryKey: ["service_reports"] }, (old: any) => {
+                                for (const key of [["service_reports"], ["v_service_report_with_flight"]]) queryClient.setQueriesData({ queryKey: key }, (old: any) => {
                                   if (!Array.isArray(old)) return old;
                                   return old.map((row: any) => row.id === r.id ? { ...row, review_status: "Approved", reviewed_by: "Operations", reviewed_at: reviewedAt } : row);
                                 });
@@ -1875,8 +1878,9 @@ function HandlingServiceReportContent() {
                                 const comment = prompt("Rejection reason:");
                                 if (comment === null) return;
                                 const reviewedAt = new Date().toISOString();
-                                await supabase.from("service_reports").update({ review_status: "Rejected", review_comment: comment, reviewed_by: "Operations", reviewed_at: reviewedAt } as any).eq("id", r.id);
-                                queryClient.setQueriesData({ queryKey: ["service_reports"] }, (old: any) => {
+                                const { data: done, error } = await supabase.from("service_reports").update({ review_status: "Rejected", review_comment: comment, reviewed_by: "Operations", reviewed_at: reviewedAt } as any).eq("id", r.id).select("id");
+                                if (error || !done?.length) { toast({ title: "Not rejected", description: error?.message || "You are not allowed to reject this report.", variant: "destructive" }); return; }
+                                for (const key of [["service_reports"], ["v_service_report_with_flight"]]) queryClient.setQueriesData({ queryKey: key }, (old: any) => {
                                   if (!Array.isArray(old)) return old;
                                   return old.map((row: any) => row.id === r.id ? { ...row, review_status: "Rejected", review_comment: comment, reviewed_by: "Operations", reviewed_at: reviewedAt } : row);
                                 });
@@ -1964,26 +1968,26 @@ function HandlingServiceReportContent() {
           clearanceStatus={activeClearanceStatus}
           reviewMode={isOperationsView}
           onApprove={async (comment) => {
-            const { error } = await supabase.from("service_reports").update({
+            const { data: done, error } = await supabase.from("service_reports").update({
               review_status: "Approved",
               review_comment: comment || "",
               reviewed_by: "Operations",
               reviewed_at: new Date().toISOString(),
-            } as any).eq("id", editId);
-            if (error) { toast({ title: "Error", description: error.message, variant: "destructive" }); return; }
+            } as any).eq("id", editId).select("id");
+            if (error || !done?.length) { toast({ title: "Error", description: error?.message || "You are not allowed to approve this report.", variant: "destructive" }); return; }
             queryClient.invalidateQueries({ queryKey: ["service_reports"] }); queryClient.invalidateQueries({ queryKey: ["v_service_report_with_flight"] });
             toast({ title: "✅ Report Approved", description: comment || "Moved to Receivables." });
             setEditId(null);
           }}
           onReject={async (comment) => {
             if (!comment.trim()) { toast({ title: "Comment required", description: "Add a reason before rejecting.", variant: "destructive" }); return; }
-            const { error } = await supabase.from("service_reports").update({
+            const { data: done, error } = await supabase.from("service_reports").update({
               review_status: "Rejected",
               review_comment: comment,
               reviewed_by: "Operations",
               reviewed_at: new Date().toISOString(),
-            } as any).eq("id", editId);
-            if (error) { toast({ title: "Error", description: error.message, variant: "destructive" }); return; }
+            } as any).eq("id", editId).select("id");
+            if (error || !done?.length) { toast({ title: "Error", description: error?.message || "You are not allowed to reject this report.", variant: "destructive" }); return; }
             queryClient.invalidateQueries({ queryKey: ["service_reports"] }); queryClient.invalidateQueries({ queryKey: ["v_service_report_with_flight"] });
             toast({ title: "❌ Report Rejected", description: "Sent back to Station with comments." });
             setEditId(null);

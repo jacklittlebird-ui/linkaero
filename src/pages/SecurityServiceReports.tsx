@@ -18,6 +18,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useChannel } from "@/contexts/ChannelContext";
+import { canSeeCharges } from "@/lib/chargeVisibility";
 import { useUserStation } from "@/contexts/UserStationContext";
 import PipelineStepper, { derivePipelineStage, derivePipelineCompletedStages, resolvePipelineCreatedVia } from "@/components/serviceReport/PipelineStepper";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -326,6 +327,8 @@ export default function SecurityServiceReportsPage() {
   const queryClient = useQueryClient();
   const { session } = useAuth();
   const { activeChannel, isAdmin } = useChannel();
+  // Fees and totals are shown and exported only in the accounts portals.
+  const showCharges = canSeeCharges(activeChannel);
   const { station: userStation, isStationScoped } = useUserStation();
   const isReceivablesView = activeChannel === "receivables";
   const isOperationsView = activeChannel === "operations" || activeChannel === "admin";
@@ -1962,8 +1965,10 @@ export default function SecurityServiceReportsPage() {
         "ACTUAL TIME": actualStart && actualEnd ? `${actualStart}–${actualEnd}` : "",
         "DURATION (h)": durationH || "",
         "OT (h)": otH || "",
-        "CURRENCY": amount > 0 ? currency : "",
-        "AMOUNT": amount > 0 ? Number(amount.toFixed(2)) : "",
+        ...(showCharges ? {
+          "CURRENCY": amount > 0 ? currency : "",
+          "AMOUNT": amount > 0 ? Number(amount.toFixed(2)) : "",
+        } : {}),
         "STATUS": workflowStatus,
         "PIPELINE": `${completed.length}/4`,
         // ── Task-sheet detail ──────────────────────────────────────────────
@@ -1974,9 +1979,11 @@ export default function SecurityServiceReportsPage() {
         "Scheduled Start": f.scheduledStart,
         "Scheduled End": f.scheduledEnd,
         "Contract Duration (h)": f.contractDurationHours,
-        "Base Fee": f.baseFee,
-        "Service Rate": f.serviceRate,
-        "Overtime Charge": f.overtimeCharge,
+        ...(showCharges ? {
+          "Base Fee": f.baseFee,
+          "Service Rate": f.serviceRate,
+          "Overtime Charge": f.overtimeCharge,
+        } : {}),
         "Review Status": f.reviewStatus,
         "Remarks": f.remarks,
         "Total Baggage on BRS": dbRow.task_sheet_data?.total_baggage_brs || "",

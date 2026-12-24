@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { format } from "date-fns";
 import {
   FileBarChart2, X, Plane, Clock, Users, DollarSign, UtensilsCrossed,
@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 import HandlingWorkOrderTab from "./HandlingWorkOrderTab";
 import { parseWorkOrder, stationToIata } from "@/lib/handlingWorkOrders";
 import { billingForServiceTypeChange, clearAuthorityCharges, isContractOnlyAirline, parseAirlineBilling } from "@/lib/airlineHandlingBilling";
-import { durationToMinutes, maskDuration, minutesToDuration } from "@/lib/duration";
+import { durationToMinutes, isClockTime, maskDuration, minutesToDuration } from "@/lib/duration";
 import { useAirlineHandlingContract } from "@/hooks/useAirlineHandlingTerms";
 import { AirlineBillingCard } from "./AirlineBillingCard";
 import { useVendorRates } from "@/hooks/useVendorRates";
@@ -198,6 +198,7 @@ function DelayDurationField({ minutes, onChange }: { minutes: number; onChange: 
       <input
         className={`${inputCls} ${invalid ? "border-destructive" : ""}`}
         inputMode="numeric" maxLength={5} aria-invalid={invalid} value={text}
+        onBlur={() => { if (text && durationToMinutes(text) === null) { toast.error("Timing must be a valid HH:MM value"); setText(minutesToDuration(minutes)); } }}
         onChange={e => {
           const next = maskDuration(e.target.value);
           setText(next);
@@ -415,6 +416,12 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
     }
   }, [data, onChange]);
 
+  // Times as they were when this report was opened (empty for a new report).
+  const openedTimes = useRef<Record<string, string>>(data.id ? {
+    "STA": data.sta || "", "STD": data.std || "", "Touch Down (T/D)": data.td || "", "Chocks On (C/O)": data.co || "",
+    "Chocks Off (O/B)": data.ob || "", "Take Off (T/O)": data.to || "",
+  } : {});
+
   const handleSave = useCallback(async () => {
     const timer = startSaveTimer(`ServiceReport${reviewMode ? ":Review" : ":Full"}`);
     timer.markClick();
@@ -432,6 +439,20 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
       timer.finish("validation_error");
       return;
     }
+    const times: [string, string | undefined, ReportTab][] = [
+      ["STA", data.sta, "flight"], ["STD", data.std, "flight"],
+      ["Touch Down (T/D)", data.td, "timing"], ["Chocks On (C/O)", data.co, "timing"],
+      ["Chocks Off (O/B)", data.ob, "timing"], ["Take Off (T/O)", data.to, "timing"],
+    ];
+    // Times already stored are left alone; only a time typed or changed here must be a full HH:MM.
+    const opened = openedTimes.current;
+    const badTime = times.find(([label, v]) => !!v && v !== opened[label] && !isClockTime(v));
+    if (badTime) {
+      toast.error(`${badTime[0]} must be a valid time in HH:MM format`);
+      setActiveTab(badTime[2]);
+      timer.finish("validation_error");
+      return;
+    }
     timer.markRequestSent();
     try {
       await timer.timeDb("onSave (parent persist)", () => Promise.resolve(onSave()));
@@ -440,7 +461,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
       timer.finish("error", { message: (e as any)?.message });
       throw e;
     }
-  }, [data.operator, data.skdType, onSave, reviewMode]);
+  }, [data.operator, data.skdType, data.sta, data.std, data.td, data.co, data.ob, data.to, onSave, reviewMode]);
 
   const set = (key: keyof ReportFormData, val: any) => {
     if (viewOnly) return;
@@ -483,14 +504,19 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
       return;
     }
 
+    // The total always follows the fee, even when no airport tariff can be worked out.
+    const sumTotal = () => {
+      d.totalCost = +((d.civilAviationFee || 0) + (d.handlingFee || 0) + (d.airportCharge || 0)
+        + (d.fuelCharge || 0) + (d.cateringCharge || 0) + (d.hotacCharge || 0)).toFixed(2);
+    };
     const mtowStr = d.mtow || "";
     const tonMatch = mtowStr.match(/(\d+)/);
-    if (!tonMatch) return;
+    if (!tonMatch) { sumTotal(); return; }
     const ton = parseInt(tonMatch[1]);
     const station = d.station || "Cairo";
     const vendor = stationOptions.find(s => s.name === station)?.vendor || "Egyptian Airports";
     const listed = airportCharges.find(c => c.vendor_name === vendor && c.mtow === `${ton} TON`);
-    if (!listed) return;
+    if (!listed) { sumTotal(); return; }
     const seasonal = stationToIata(station) === "RMF" ? seasonalAirportCharge(emak.rates, emak.contract, ton, d.arrivalDate || "") : null;
     const charge = seasonal ? { ...listed, ...seasonal } : listed;
     const isNight = isNightTime(d.td || "", d.arrivalDate || "");
@@ -533,8 +559,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
     d.civilAviationFee = +civTotal.toFixed(2);
     d.airportCharge = +landingFee.toFixed(2);
 
-    d.totalCost = +((d.civilAviationFee || 0) + (d.handlingFee || 0) + (d.airportCharge || 0)
-      + (d.fuelCharge || 0) + (d.cateringCharge || 0) + (d.hotacCharge || 0)).toFixed(2);
+    sumTotal();
   };
 
   useEffect(() => {
@@ -967,7 +992,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
               onChange={v => {
                 const next = { ...data, handlingWorkOrder: v };
                 // The provider's calculated total drives the report's Handling Fee.
-                if (v.cost?.priced && v.cost.total !== (data.handlingWorkOrder?.cost?.total ?? 0)) {
+                if (showCharges && v.cost?.priced && v.cost.total !== (data.handlingWorkOrder?.cost?.total ?? 0)) {
                   next.handlingFee = v.cost.total;
                   recalcFinancials(next);
                 }

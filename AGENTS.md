@@ -38,3 +38,4 @@
 
 - Irregularity report identity is assigned by a database trigger using profile station, Cairo creation date and atomic station/year counters; immutable identity fields are omitted from client writes to keep concurrency and edit rules consistent.
 - Screens decide whether to show fees, prices and totals through canSeeCharges in src/lib/chargeVisibility.ts; one place defines which portals see charges.
+- Handling report money and review rules are enforced by the guard_service_report_rules trigger (fee and provider cost only by finance roles, approve/reject only by operations or finance, valid HH:MM on changed times); screens only mirror it, and server functions that reset approval set app.sr_review_reset first.

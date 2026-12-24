@@ -116,14 +116,15 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
   // Keep the saved cost in step with the price list and the flight details.
   const snapJson = JSON.stringify(costSnapshot(cost));
   useEffect(() => {
-    if (readOnly || !wo.provider || ratesLoading) return;
+    // Portals without charges do not maintain the provider cost; Accounts does.
+    if (readOnly || hideCosts || !wo.provider || ratesLoading) return;
     if (!cost.priced && !wo.cost) return;
     const saved = wo.cost;
     const same = !!saved && saved.total === cost.total && saved.basic === cost.basic && saved.extras === cost.extras
       && saved.priced === cost.priced && saved.basis === cost.basis && saved.tariff_class === cost.tariff_class
       && saved.basic_note === cost.basic_note && (saved.lines?.length ?? 0) === cost.lines.length;
     if (!same) onChange({ ...wo, cost: costSnapshot(cost) });
-  }, [snapJson, readOnly, wo.provider, ratesLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [snapJson, readOnly, hideCosts, wo.provider, ratesLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setHeader = (k: string, v: string) => onChange({ ...wo, header: { ...wo.header, [k]: v } });
   const setLine = (key: string, patch: Partial<WorkOrderLine>) =>

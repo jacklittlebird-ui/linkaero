@@ -16,3 +16,8 @@ export function minutesToDuration(minutes: number | null | undefined): string {
   if (!n) return "";
   return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 }
+
+/** True for a complete 24-hour clock time written as HH:MM (00:00 to 23:59). */
+export function isClockTime(text: string | null | undefined): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(text || "");
+}
