@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  CHECKIN_SYSTEMS, parseHandlingTerms, flightCharge, summariseStations, creditNoteLines, overheadsSummary, ebtSummary,
+  billingForServiceTypeChange, CHECKIN_SYSTEMS, parseHandlingTerms, flightCharge, summariseStations, creditNoteLines, overheadsSummary, ebtSummary,
   buildHandlingDoc, parseBillingDoc, serializeBillingDoc, defaultFlightType, isContractOnlyAirline, clearAuthorityCharges, type BillingFlight, type BillingLine,
 } from "./airlineHandlingBilling";
 
@@ -12,6 +12,12 @@ const line = (p: Partial<BillingLine>): BillingLine =>
   ({ section: "other", line_date: "2027-01-04", station: "", flight_no: "", service: "", details: "", cost: 0, surcharge_pct: 0, cash: 0, pos: 0, ...p });
 
 describe("basic handling per flight", () => {
+  it("changes a saved pricing override to the selected service type without losing extras", () => {
+    const billing = billingForServiceTypeChange({ flight_type: "Diverted, returned", checkin_system: "IPORT", wheelchairs_in: 3 });
+    expect(billing).toEqual({ checkin_system: "IPORT", wheelchairs_in: 3 });
+    expect(flightCharge(terms, f({ handlingType: "Technical Stop", billing })).basic).toBe(30);
+    expect(flightCharge(terms, f({ handlingType: "Ferry Out", billing })).basic).toBe(42);
+  });
   it("charges the station turn rate for a turnaround", () => {
     expect(flightCharge(terms, f({})).basic).toBe(49.8);
     expect(flightCharge(terms, f({ station: "Sharm El Sheikh" })).basic).toBe(56.6);

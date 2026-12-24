@@ -119,6 +119,12 @@ export interface AirlineBilling {
 }
 export const parseAirlineBilling = (raw: unknown): AirlineBilling => (raw && typeof raw === "object" ? (raw as AirlineBilling) : {});
 
+/** A changed service type must not retain the previous flight's pricing override. */
+export function billingForServiceTypeChange(billing: AirlineBilling | undefined): AirlineBilling {
+  const { flight_type: _previous, ...rest } = billing ?? {};
+  return rest;
+}
+
 export const CHECKIN_SYSTEMS = ["IPORT", "GONOW", "LOCAL DCS"] as const;
 /** The check-in system we provide, charged per departing passenger. */
 export const CHARGED_CHECKIN_SYSTEM = "IPORT";

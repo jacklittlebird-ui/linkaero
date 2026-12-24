@@ -138,7 +138,7 @@ export default function ClearanceFormDialog({ open, onOpenChange, form, setForm,
     setServiceTab(cat);
     const types = getClearanceTypesByCategory(cat);
     if (!types.includes(form.clearance_type)) {
-      setForm({ ...form, clearance_type: types[0] });
+      setForm({ ...form, clearance_type: cat === "handling" ? "Full Handling" : types[0] });
     }
   };
 
@@ -476,7 +476,7 @@ export default function ClearanceFormDialog({ open, onOpenChange, form, setForm,
               <div>
                 <label className="text-xs text-muted-foreground">Service Type <span className="text-destructive">*</span></label>
                 <Select value={form.clearance_type} onValueChange={v => setForm({ ...form, clearance_type: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Service Type"><SelectValue /></SelectTrigger>
                   <SelectContent>{availableTypes.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                 </Select>
               </div>

@@ -73,12 +73,14 @@ describe("Egypt Air basic handling", () => {
   });
   it("ramp handling", () => {
     expect(computeHandlingCost(wo({ handling_type: "Ramp Handling" }), EA, ctx()).basic).toBe(1148);
+    expect(computeHandlingCost(wo(), EA, ctx({ handlingType: "Ramp Only" })).basic).toBe(1148);
   });
   it("transit is 80% of turnaround", () => {
     expect(computeHandlingCost(wo({ flight_situation: "Transit" }), EA, ctx()).basic).toBe(1080);
   });
   it("technical landing is 50% of the transit charge", () => {
     expect(computeHandlingCost(wo({ flight_situation: "Technical" }), EA, ctx()).basic).toBe(540);
+    expect(computeHandlingCost(wo(), EA, ctx({ handlingType: "Technical Stop" })).basic).toBe(540);
   });
   it("ferry gets a 30% discount", () => {
     expect(computeHandlingCost(wo({ flight_situation: "Ferry (In / Out)" }), EA, ctx()).basic).toBe(945);

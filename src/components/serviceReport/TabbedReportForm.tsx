@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import HandlingWorkOrderTab from "./HandlingWorkOrderTab";
 import { parseWorkOrder, stationToIata } from "@/lib/handlingWorkOrders";
-import { clearAuthorityCharges, isContractOnlyAirline, parseAirlineBilling } from "@/lib/airlineHandlingBilling";
+import { billingForServiceTypeChange, clearAuthorityCharges, isContractOnlyAirline, parseAirlineBilling } from "@/lib/airlineHandlingBilling";
 import { durationToMinutes, maskDuration, minutesToDuration } from "@/lib/duration";
 import { useAirlineHandlingContract } from "@/hooks/useAirlineHandlingTerms";
 import { AirlineBillingCard } from "./AirlineBillingCard";
@@ -443,6 +443,9 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
     if (viewOnly) return;
     if (reviewMode && key !== "operator" && key !== "skdType") return;
     const updated = { ...data, [key]: val };
+    if (key === "handlingType" && val !== data.handlingType) {
+      updated.airlineBilling = billingForServiceTypeChange(data.airlineBilling);
+    }
     if (key === "co" || key === "ob") {
       updated.groundTime = calcGroundTime(
         key === "co" ? val : (data.co || ""),
@@ -759,7 +762,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                   <DatePickerField label="Arrival Date" value={data.arrivalDate || ""} onChange={v => set("arrivalDate", v)} />
                   <DatePickerField label="Departure Date" value={data.departureDate || ""} onChange={v => set("departureDate", v)} />
                   <FormField label="Service Type">
-                    <select className={selectCls} value={data.handlingType || "Turn Around"} onChange={e => set("handlingType", e.target.value)}>
+                    <select aria-label="Service Type" className={selectCls} value={data.handlingType || "Turn Around"} onChange={e => set("handlingType", e.target.value)}>
                       {data.handlingType && !HANDLING_CLEARANCE_TYPES.includes(data.handlingType) && <option value={data.handlingType}>{data.handlingType}</option>}
                       {HANDLING_CLEARANCE_TYPES.map(h => <option key={h} value={h}>{h}</option>)}
                     </select>
@@ -926,7 +929,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
             <div className="rounded-xl border bg-card p-4 mb-4 grid md:grid-cols-3 gap-4 items-end">
               <OperatorSelect value={data.operator || ""} onChange={v => set("operator", v)} disabled={viewOnly} reviewEditable={reviewEditable} />
               <FormField label="Service Type">
-                <select className={selectCls} disabled={isLocked} value={data.handlingType || "Turn Around"} onChange={e => set("handlingType", e.target.value)}>
+                <select aria-label="Service Type" className={selectCls} disabled={isLocked} value={data.handlingType || "Turn Around"} onChange={e => set("handlingType", e.target.value)}>
                   {data.handlingType && !HANDLING_CLEARANCE_TYPES.includes(data.handlingType) && <option value={data.handlingType}>{data.handlingType}</option>}
                   {HANDLING_CLEARANCE_TYPES.map(h => <option key={h} value={h}>{h}</option>)}
                 </select>
