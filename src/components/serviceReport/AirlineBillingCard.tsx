@@ -15,10 +15,12 @@ interface Props {
   onChange: (v: AirlineBilling) => void;
   flight: { station: string; date: string; handlingType: string; paxIn: number; paxOut: number };
   readOnly?: boolean;
+  /** Entry fields only, without amounts (portals that must not see charges). */
+  hideAmounts?: boolean;
 }
 
 /** What the airline is invoiced for this flight under its handling contract. */
-export function AirlineBillingCard({ airline, terms, value, onChange, flight, readOnly }: Props) {
+export function AirlineBillingCard({ airline, terms, value, onChange, flight, readOnly, hideAmounts }: Props) {
   const v = value ?? {};
   const set = (p: Partial<AirlineBilling>) => onChange({ ...v, ...p });
   const paxIn = v.pax_in ?? flight.paxIn, paxOut = v.pax_out ?? flight.paxOut;
@@ -33,12 +35,12 @@ export function AirlineBillingCard({ airline, terms, value, onChange, flight, re
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b bg-muted/30">
         <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-primary">
           <span className="h-6 w-6 rounded-md bg-primary/10 flex items-center justify-center"><Receipt size={14} /></span>
-          {airline} invoice charge (contract)
+          {airline} {hideAmounts ? "contract details" : "invoice charge (contract)"}
         </h3>
-        <span className="text-sm font-bold text-success" data-testid="airline-billing-total">{terms.currency} {money(c.total)}</span>
+        {!hideAmounts && <span className="text-sm font-bold text-success" data-testid="airline-billing-total">{terms.currency} {money(c.total)}</span>}
       </div>
       <div className="p-4 space-y-4">
-        {c.missingRate && (
+        {c.missingRate && !hideAmounts && (
           <div className="rounded border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
             The contract has no price for {c.station} on this date. Add it in the contract's handling price list.
           </div>
@@ -81,6 +83,7 @@ export function AirlineBillingCard({ airline, terms, value, onChange, flight, re
             ))}
           </div>
         </div>
+        {!hideAmounts && <>
         <div className="grid grid-cols-3 md:grid-cols-6 gap-2 text-sm">
           {([[`Basic${c.delayPct ? ` (+${c.delayPct}%)` : ""}`, c.basic], [`Wheelchairs (${billedWheelchairs(v)})`, c.wheelchairs], [`Check-in system${checkin ? ` (${checkin})` : ""}`, c.dcs], ["Printing docs", c.printing], ["Security sealing", c.sealing], ["Total", c.total]] as const).map(([l, n]) => (
             <div key={l} className="rounded border bg-muted/30 px-2.5 py-1.5">
@@ -91,6 +94,7 @@ export function AirlineBillingCard({ airline, terms, value, onChange, flight, re
         </div>
         <p className="text-xs text-muted-foreground">{CHARGED_CHECKIN_SYSTEM} is charged at {terms.currency} {money(terms.dcs.perPaxOut)} for each passenger out; the other check-in systems are not charged.</p>
         <p className="text-xs text-muted-foreground">This is what {airline} is invoiced for the flight at month end. The provider cost below is what we pay the handling company.</p>
+        </>}
       </div>
     </div>
   );

@@ -21,6 +21,7 @@ import { Constants } from "@/integrations/supabase/types";
 import TabbedReportForm from "@/components/serviceReport/TabbedReportForm";
 import PipelineStepper, { derivePipelineStage, derivePipelineCompletedStages, resolvePipelineCreatedVia } from "@/components/serviceReport/PipelineStepper";
 import { useChannel } from "@/contexts/ChannelContext";
+import { canSeeCharges } from "@/lib/chargeVisibility";
 import { useUserStation } from "@/contexts/UserStationContext";
 import { SECURITY_CLEARANCE_TYPES } from "@/components/clearances/ClearanceTypes";
 import { airlineBadgeStyle } from "@/lib/airlineColors";
@@ -335,7 +336,8 @@ function ServiceReportCalendarView({ reports, month, onMonthChange, onEdit, invo
       const invStatus = (invoiceStatusByFlight?.get(normalizeFlightKey(String(r.flightNo || ""))) || "none") as "none" | "issued" | "paid";
       const pipelineOpts = {
         isLinked: !!r.isLinked,
-        reviewStatus: r.reviewStatus,
+        // A flight still waiting for its report has no review yet, so step 2 stays open.
+        reviewStatus: r.isLinked ? r.reviewStatus : "",
         clearanceStatus: r.clearanceStatus,
         dispatchStatus: r.isLinked ? "Completed" : "Pending",
         invoiceStatus: invStatus,
@@ -552,6 +554,7 @@ function HandlingServiceReportContent() {
   const isReceivablesView = activeChannel === "receivables";
   const isOperationsView = activeChannel === "operations";
   const isStationView = activeChannel === "station";
+  const showCharges = canSeeCharges(activeChannel);
   const canCreateNew = !isReceivablesView && !isOperationsView;
 
   const _initParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -964,9 +967,6 @@ function HandlingServiceReportContent() {
     mutationFn: async (data: Partial<ReportFormData>) => {
       const delays = data.delays || [];
       let dbData: any = formToDb(data);
-      // Tag origin so the pipeline stepper can mark step 1 (Clearance) as
-      // skipped and step 2 (Station) as completed for station-originated reports.
-      if (isStationView && !dbData.created_via) dbData.created_via = "station";
       // Phase 3B Step 2.2 — strip FS-mirror keys; insert shim for NOT NULL flight_no
       dbData = await resolveFlightMasterForWrite(dbData, data.flightScheduleId, "service_reports", "insert");
       const { data: inserted, error } = await supabase.from("service_reports").insert(dbData as any).select().single();
@@ -1362,11 +1362,13 @@ function HandlingServiceReportContent() {
       "Project Tags": r.projectTags,
       "CHECK IN SYSTEM": r.checkInSystem,
       "PERFORMED BY": r.performedBy,
-      "Civil Aviation Fee": r.civilAviationFee,
-      "Handling Fee": r.handlingFee,
-      "Airport Charge": r.airportCharge,
-      "Total Cost": r.totalCost,
-      "Currency": r.currency,
+      ...(showCharges ? {
+        "Civil Aviation Fee": r.civilAviationFee,
+        "Handling Fee": r.handlingFee,
+        "Airport Charge": r.airportCharge,
+        "Total Cost": r.totalCost,
+        "Currency": r.currency,
+      } : {}),
     })));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Service Report");
@@ -1536,14 +1538,14 @@ function HandlingServiceReportContent() {
           <div className="stat-card-icon bg-info"><Users size={20} /></div>
           <div><div className="text-xl md:text-2xl font-bold text-foreground">{totalPax.toLocaleString()}</div><div className="text-xs text-muted-foreground">Total Passengers</div></div>
         </div>
-        <div className="stat-card">
+        {showCharges && <><div className="stat-card">
           <div className="stat-card-icon bg-success"><DollarSign size={20} /></div>
           <div><div className="text-xl md:text-2xl font-bold text-foreground">${totalRevenue.toLocaleString()}</div><div className="text-xs text-muted-foreground">Total Revenue</div></div>
         </div>
         <div className="stat-card">
           <div className="stat-card-icon bg-warning"><Building2 size={20} /></div>
           <div><div className="text-xl md:text-2xl font-bold text-foreground">${totalHandlingFees.toLocaleString()}</div><div className="text-xs text-muted-foreground">Handling Fees</div></div>
-        </div>
+        </div></>}
       </div>
 
       {/* Deep-link filter banner from Invoices validation panel */}
@@ -1685,7 +1687,7 @@ function HandlingServiceReportContent() {
           <table className="w-full text-sm">
             <thead>
               <tr>
-                {["#", "OPERATOR", "FLIGHT", "REG", "SKD TYPE", "SERVICE TYPE", "STATION", "ROUTE", "ARR DATE", "A/C TYPE", "MTOW", "D/N", "PAX IN", "DLY", "TOTAL ($)", "PIPELINE", "ACTIONS"].map(h => (
+                {["#", "OPERATOR", "FLIGHT", "REG", "SKD TYPE", "SERVICE TYPE", "STATION", "ROUTE", "ARR DATE", "A/C TYPE", "MTOW", "D/N", "PAX IN", "DLY", "TOTAL ($)", "PIPELINE", "ACTIONS"].filter(h => showCharges || h !== "TOTAL ($)").map(h => (
                   <th key={h} className="data-table-header px-3 py-3 text-left whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -1735,14 +1737,14 @@ function HandlingServiceReportContent() {
                   <td className="px-3 py-2.5 text-foreground">
                     {r.isLinked && r.delays && r.delays.length > 0 ? r.delays.map(d => d.code).join("/") : "—"}
                   </td>
-                  <td className="px-3 py-2.5 font-semibold text-success">{r.isLinked ? r.totalCost.toLocaleString() : "—"}</td>
+                  {showCharges && <td className="px-3 py-2.5 font-semibold text-success">{r.isLinked ? r.totalCost.toLocaleString() : "—"}</td>}
                   <td className="px-3 py-2.5">
                     {(() => {
                       const invStatus = invoiceStatusByFlight.get(normalizeFlightKey(String(r.flightNo || ""))) || "none";
                       return (
                         <PipelineStepper
-                          currentStage={derivePipelineStage({ isLinked: !!r.isLinked, reviewStatus: r.reviewStatus, clearanceStatus: r.clearanceStatus, dispatchStatus: r.isLinked ? "Completed" : "Pending", channel: activeChannel, invoiceStatus: invStatus, createdVia: resolvePipelineCreatedVia(r) })}
-                          completedStages={derivePipelineCompletedStages({ isLinked: !!r.isLinked, reviewStatus: r.reviewStatus, clearanceStatus: r.clearanceStatus, dispatchStatus: r.isLinked ? "Completed" : "Pending", invoiceStatus: invStatus, createdVia: resolvePipelineCreatedVia(r) })}
+                          currentStage={derivePipelineStage({ isLinked: !!r.isLinked, reviewStatus: r.isLinked ? r.reviewStatus : "", clearanceStatus: r.clearanceStatus, dispatchStatus: r.isLinked ? "Completed" : "Pending", channel: activeChannel, invoiceStatus: invStatus, createdVia: resolvePipelineCreatedVia(r) })}
+                          completedStages={derivePipelineCompletedStages({ isLinked: !!r.isLinked, reviewStatus: r.isLinked ? r.reviewStatus : "", clearanceStatus: r.clearanceStatus, dispatchStatus: r.isLinked ? "Completed" : "Pending", invoiceStatus: invStatus, createdVia: resolvePipelineCreatedVia(r) })}
                           compact
                         />
                       );

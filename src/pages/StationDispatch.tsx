@@ -1,3 +1,5 @@
+import { canSeeCharges } from "@/lib/chargeVisibility";
+import { useChannel } from "@/contexts/ChannelContext";
 import { useState, useMemo, useCallback } from "react";
 import { TablePagination, usePagination } from "@/components/ui/table-pagination";
 import {
@@ -214,6 +216,7 @@ function DispatchCalendarView({ dispatches, month, onMonthChange, onEdit }: {
 }
 
 export default function StationDispatchPage() {
+  const showCharges = canSeeCharges(useChannel().activeChannel);
   const { data: flights, isLoading: flightsLoading } = useFlights<FlightRow>();
   // Phase 3B.0.5: reads come from FS-driven view; mutations stay on base table.
   const { data: dispatches, isLoading: dispLoading } = useDispatchBoardFS<DispatchRow>({ scope: "active" });
@@ -556,7 +559,7 @@ export default function StationDispatchPage() {
         <div className="stat-card"><div className="stat-card-icon bg-success"><CheckCircle size={20} /></div><div><div className="text-xl font-bold text-foreground">{completedCount}</div><div className="text-xs text-muted-foreground">Completed</div></div></div>
         <div className="stat-card"><div className="stat-card-icon bg-warning"><AlertTriangle size={20} /></div><div><div className="text-xl font-bold text-foreground">{overtimeTotal.toFixed(1)}h</div><div className="text-xs text-muted-foreground">Overtime Hours</div></div></div>
         <div className="stat-card"><div className="stat-card-icon bg-info"><Users size={20} /></div><div><div className="text-xl font-bold text-foreground">{stationFlights.length - [...assignedFlightIds].filter(id => dispatches.find(d => d.flight_schedule_id === id && (!stationFilter || d.station === stationFilter))).length}</div><div className="text-xs text-muted-foreground">Unassigned Flights</div></div></div>
-        <div className="stat-card"><div className="stat-card-icon bg-muted"><Clock size={20} /></div><div><div className="text-xl font-bold text-foreground">${revenueTotal.toLocaleString()}</div><div className="text-xs text-muted-foreground">Today's Charges</div></div></div>
+{showCharges && <div className="stat-card"><div className="stat-card-icon bg-muted"><Clock size={20} /></div><div><div className="text-xl font-bold text-foreground">${revenueTotal.toLocaleString()}</div><div className="text-xs text-muted-foreground">Today's Charges</div></div></div>}
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -602,7 +605,7 @@ export default function StationDispatchPage() {
           <div className="bg-card rounded-lg border overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr>{["#","FLIGHT","REG","AIRLINE","SERVICE TYPE","STAFF","SCHED TIME","ACTUAL TIME","DURATION","OT HRS","CHARGE","STATUS","ACTIONS"].map(h =>
+                <thead><tr>{["#","FLIGHT","REG","AIRLINE","SERVICE TYPE","STAFF","SCHED TIME","ACTUAL TIME","DURATION","OT HRS","CHARGE","STATUS","ACTIONS"].filter(h => showCharges || h !== "CHARGE").map(h =>
                   <th key={h} className="data-table-header px-3 py-3 text-left whitespace-nowrap">{h}</th>
                 )}</tr></thead>
                 <tbody>
@@ -625,7 +628,7 @@ export default function StationDispatchPage() {
                       <td className="px-3 py-2.5">
                         {d.overtime_hours > 0 ? <span className="text-warning font-semibold text-xs">{d.overtime_hours}h</span> : <span className="text-xs text-muted-foreground">—</span>}
                       </td>
-                      <td className="px-3 py-2.5 font-semibold text-success text-xs">${d.total_charge}</td>
+                      {showCharges && <td className="px-3 py-2.5 font-semibold text-success text-xs">${d.total_charge}</td>}
                       <td className="px-3 py-2.5"><span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColors[d.status] || ""}`}>{d.status}</span></td>
                       <td className="px-3 py-2.5 flex gap-1.5">
                         <button onClick={() => openEdit(d)} className="text-info hover:text-info/80" title="Edit"><Eye size={13} /></button>
@@ -758,7 +761,7 @@ export default function StationDispatchPage() {
               </div>
 
               {/* Charges */}
-              <div className="border-t pt-4">
+              {showCharges && <div className="border-t pt-4">
                 <h3 className="text-sm font-bold text-foreground mb-2">Charges (auto-calculated from contract)</h3>
                 <div className="grid grid-cols-4 gap-4">
                   <div><label className="text-xs font-semibold text-muted-foreground">Base Fee</label>
@@ -770,7 +773,7 @@ export default function StationDispatchPage() {
                   <div><label className="text-xs font-semibold text-muted-foreground">Total Charge</label>
                     <input type="number" className={inputCls + " font-bold text-success"} value={formData.total_charge || 0} readOnly /></div>
                 </div>
-              </div>
+              </div>}
 
               {/* Notes */}
               <div><label className="text-xs font-semibold text-muted-foreground">Notes</label>

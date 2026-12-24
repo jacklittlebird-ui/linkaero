@@ -42,6 +42,8 @@ interface Props {
   readOnly?: boolean;
   /** The provider stays visible but cannot be changed (airlines billed only through their contract). */
   providerLocked?: boolean;
+  /** Work order only, without prices or the provider cost (portals that must not see charges). */
+  hideCosts?: boolean;
 }
 
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -87,7 +89,7 @@ const chargeNoteHeader = (company: string) => [
   { key: "airline_rep", label: "Airline Rep." },
 ] as { key: string; label: string; options?: string[] }[];
 
-export default function HandlingWorkOrderTab({ value, onChange, station, isMilitaryFlight, flight, readOnly, providerLocked }: Props) {
+export default function HandlingWorkOrderTab({ value, onChange, station, isMilitaryFlight, flight, readOnly, providerLocked, hideCosts }: Props) {
   const wo = value || emptyWorkOrder();
   const allowed = useMemo(() => allowedHandlingProviders({ station, isMilitaryFlight }), [station, isMilitaryFlight]);
 
@@ -108,6 +110,7 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
   const { rates, contract, isLoading: ratesLoading } = useVendorRates(wo.provider || null);
   const cost = computeHandlingCost(wo, rates, flight);
   const night = cost.basis === "Night";
+  const showPrices = cost.priced && !hideCosts;
   const classes = cost.priced ? basicClassOptions(rates) : [];
   const autoClass = classes.find(c => c.code === autoBasicClass(rates, flight));
   // Keep the saved cost in step with the price list and the flight details.
@@ -132,7 +135,7 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
 
   const [usedOnly, setUsedOnly] = useState(false);
   const priceCell = (key: string, name: string, code: string, td: string) => {
-    if (!cost.priced) return null;
+    if (!showPrices) return null;
     const section = key.split(":")[0];
     const line = wo.lines[key] || {};
     const options = lineRateOptions(rates, section, code);
@@ -153,7 +156,7 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
       </td>
     );
   };
-  const otherPriceCell = (o: HandlingWorkOrder["others"][number], i: number, td: string) => cost.priced ? (
+  const otherPriceCell = (o: HandlingWorkOrder["others"][number], i: number, td: string) => showPrices ? (
     <td className={td}>
       <div className="flex items-center gap-1.5 min-w-[11rem]">
         <input aria-label="Other service price" inputMode="decimal" className={cls + " !py-1 w-24"} readOnly={readOnly} value={o.rate || ""} onChange={e => setOther(i, { rate: e.target.value.replace(/[^0-9.]/g, "") })} />
@@ -218,7 +221,7 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
         </Field>
         <Field label="Station"><input className={readOnlyCls} value={station || ""} readOnly /></Field>
         <div className="text-xs text-muted-foreground self-end pb-2">
-          {allowed.length === 1 && allowed[0] === "emaas" ? "Marsa Alam flights are handled by EMAAS." : "The cost follows the provider's price list."}
+          {allowed.length === 1 && allowed[0] === "emaas" ? "Marsa Alam flights are handled by EMAAS." : hideCosts ? "" : "The cost follows the provider's price list."}
         </div>
         {provider && (
           <label className="flex items-center gap-2 text-sm self-end pb-2">
@@ -250,7 +253,7 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
             </div>
           </div>
 
-          <div className="bg-card border rounded-lg p-4">
+          {!hideCosts && <div className="bg-card border rounded-lg p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="text-sm font-semibold">Provider cost — {contract?.vendor_name || provider.name}</h3>
               <Link to={`/vendor-equipment?provider=${wo.provider}`} className="text-xs text-primary hover:underline">View price list</Link>
@@ -297,7 +300,7 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
                 </div>
               </>
             )}
-          </div>
+          </div>}
 
           {provider.template === "egyptair" ? sections.map((sec, si) => {
             const others = wo.others.map((o, i) => ({ o, i })).filter(x => x.o.section === sec.key);
@@ -316,7 +319,7 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
                           <th className="text-start py-1.5">Service</th>
                           <th className="text-start py-1.5 w-20">Qty</th>
                           {sec.perHour && <><th className="text-start py-1.5 w-24">From</th><th className="text-start py-1.5 w-24">To</th></>}
-                          {cost.priced && <th className="text-start py-1.5">Charge / price (USD)</th>}
+                          {showPrices && <th className="text-start py-1.5">Charge / price (USD)</th>}
                         </tr>
                       </thead>
                       <tbody>
@@ -342,8 +345,8 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
             const otherRows = Math.max(unitOthers.length, hourOthers.length);
             const th = "border px-2 py-1.5 text-xs font-semibold text-start";
             const td = "border px-2 py-1";
-            const unitCols = cost.priced ? 4 : 3;
-            const hourCols = cost.priced ? 6 : 5;
+            const unitCols = showPrices ? 4 : 3;
+            const hourCols = showPrices ? 6 : 5;
             return (
               <div className="bg-card border rounded-lg p-4">
                 <div className="overflow-x-auto">
@@ -351,8 +354,8 @@ export default function HandlingWorkOrderTab({ value, onChange, station, isMilit
                     <thead>
                       <tr><th colSpan={unitCols} className={th}>Service Requested Per Unit</th><th colSpan={hourCols} className={th}>Service Requested Per Hour</th></tr>
                       <tr>
-                        <th className={th + " w-14"}>Code</th><th className={th}>Service Name</th><th className={th + " w-16"}>QTY.</th>{cost.priced && <th className={th}>Charge / price (USD)</th>}
-                        <th className={th + " w-14"}>Code</th><th className={th}>Service Name</th><th className={th + " w-16"}>QTY.</th><th className={th + " w-20"}>From</th><th className={th + " w-20"}>To</th>{cost.priced && <th className={th}>Charge / price (USD)</th>}
+                        <th className={th + " w-14"}>Code</th><th className={th}>Service Name</th><th className={th + " w-16"}>QTY.</th>{showPrices && <th className={th}>Charge / price (USD)</th>}
+                        <th className={th + " w-14"}>Code</th><th className={th}>Service Name</th><th className={th + " w-16"}>QTY.</th><th className={th + " w-20"}>From</th><th className={th + " w-20"}>To</th>{showPrices && <th className={th}>Charge / price (USD)</th>}
                       </tr>
                     </thead>
                     <tbody>

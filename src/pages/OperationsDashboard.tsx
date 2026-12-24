@@ -1,3 +1,5 @@
+import { canSeeCharges } from "@/lib/chargeVisibility";
+import { useChannel } from "@/contexts/ChannelContext";
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +21,7 @@ type ServiceReportRow = { id: string; operator: string; flight_no: string; handl
 type StaffRow = { id: string; name: string; status: string; shift: string; department: string; };
 
 export default function OperationsDashboard() {
+  const showCharges = canSeeCharges(useChannel().activeChannel);
   const navigate = useNavigate();
 
   const { data: flights = [] } = useQuery({
@@ -64,7 +67,7 @@ export default function OperationsDashboard() {
     { label: "Handling Rev.", value: `$${(totalRevenue / 1000).toFixed(0)}K`, sub: `${reports.length} reports`, icon: <TrendingUp size={18} />, color: "bg-emerald", link: "/service-report", trend: "up" },
     { label: "Active Staff", value: String(activeStaff), sub: `${staff.length} total`, icon: <Users size={18} />, color: "bg-cyan", link: "/staff-roster", trend: null },
     { label: "Flight Types", value: String(new Set(flights.map(f => f.clearance_type)).size), sub: "Unique types", icon: <Globe size={18} />, color: "bg-orange", link: "/clearances", trend: null },
-  ];
+  ].filter(x => showCharges || x.label !== "Handling Rev.");
 
   // Flight status donut
   const flightStatusData = useMemo(() => {

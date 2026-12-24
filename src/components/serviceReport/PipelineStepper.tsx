@@ -272,7 +272,7 @@ export default function PipelineStepper({ currentStage, completedStages, compact
               }
             : undefined;
           return (
-            <div key={step.key} className="flex items-center gap-0.5">
+            <div key={step.key} className="flex items-center gap-0.5" data-step={step.key} data-state={isCompleted ? "completed" : isCurrent ? "current" : "pending"}>
               <div
                 className={`w-5 h-5 rounded-full border flex items-center justify-center text-[9px] font-bold transition-colors
                   ${!isCompleted && !isCurrent ? "bg-muted text-muted-foreground border-transparent" : ""}
@@ -314,7 +314,7 @@ export default function PipelineStepper({ currentStage, completedStages, compact
               }
             : undefined;
           return (
-            <div key={step.key} className="flex items-center gap-1">
+            <div key={step.key} className="flex items-center gap-1" data-step={step.key} data-state={isCompleted ? "completed" : isCurrent ? "current" : "pending"}>
               <div className="flex flex-col items-center gap-0.5" title={isCurrent ? pendingHint : step.label}>
                 <div
                   className={`w-7 h-7 rounded-full border flex items-center justify-center transition-colors

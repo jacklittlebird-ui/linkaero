@@ -1,3 +1,5 @@
+import { canSeeCharges } from "@/lib/chargeVisibility";
+import { useChannel } from "@/contexts/ChannelContext";
 import { useState, useMemo, useCallback } from "react";
 import {
   Building2, Plane, Plus, Search, Clock, Users, AlertTriangle,
@@ -196,6 +198,7 @@ interface DispatchContentProps {
 }
 
 export default function DispatchContent({ serviceCategory }: DispatchContentProps) {
+  const showCharges = canSeeCharges(useChannel().activeChannel);
   const [scope, setScope] = useState<"active" | "history">("active");
   const canViewHistory = useCanViewDispatchHistory();
   // Domain layer (Flights + Dispatch) via the policy engine.
@@ -513,7 +516,7 @@ export default function DispatchContent({ serviceCategory }: DispatchContentProp
           <div className="bg-card rounded-lg border overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr>{["#","FLIGHT","AIRLINE","SERVICE TYPE","STAFF","SCHED TIME","ACTUAL TIME","DURATION","OT HRS","CHARGE","STATUS","ACTIONS"].map(h =>
+                <thead><tr>{["#","FLIGHT","AIRLINE","SERVICE TYPE","STAFF","SCHED TIME","ACTUAL TIME","DURATION","OT HRS","CHARGE","STATUS","ACTIONS"].filter(h => showCharges || h !== "CHARGE").map(h =>
                   <th key={h} className="data-table-header px-3 py-3 text-left whitespace-nowrap">{h}</th>
                 )}</tr></thead>
                 <tbody>
@@ -535,7 +538,7 @@ export default function DispatchContent({ serviceCategory }: DispatchContentProp
                       <td className="px-3 py-2.5">
                         {d.overtime_hours > 0 ? <span className="text-warning font-semibold text-xs">{d.overtime_hours}h</span> : <span className="text-xs text-muted-foreground">—</span>}
                       </td>
-                      <td className="px-3 py-2.5 font-semibold text-success text-xs">${d.total_charge}</td>
+                      {showCharges && <td className="px-3 py-2.5 font-semibold text-success text-xs">${d.total_charge}</td>}
                       <td className="px-3 py-2.5"><span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColors[d.status] || ""}`}>{d.status}</span></td>
                       <td className="px-3 py-2.5 flex gap-1.5">
                         <button onClick={() => openEdit(d)} className="text-info hover:text-info/80" title="Edit"><Eye size={13} /></button>
@@ -670,7 +673,7 @@ export default function DispatchContent({ serviceCategory }: DispatchContentProp
                 </div>
               </div>
 
-              <div className="border-t pt-4">
+              {showCharges && <div className="border-t pt-4">
                 <h3 className="text-sm font-bold text-foreground mb-2">Charges (auto-calculated from contract)</h3>
                 <div className="grid grid-cols-4 gap-4">
                   <div><label className="text-xs font-semibold text-muted-foreground">Base Fee</label>
@@ -682,7 +685,7 @@ export default function DispatchContent({ serviceCategory }: DispatchContentProp
                   <div><label className="text-xs font-semibold text-muted-foreground">Total Charge</label>
                     <input type="number" className={inputCls + " font-bold text-success"} value={formData.total_charge || 0} readOnly /></div>
                 </div>
-              </div>
+              </div>}
 
               <div><label className="text-xs font-semibold text-muted-foreground">Notes</label>
                 <textarea className={inputCls + " resize-none"} rows={2} value={formData.notes || ""} onChange={e => updateFormField("notes", e.target.value)} /></div>

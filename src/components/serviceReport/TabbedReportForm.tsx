@@ -33,6 +33,8 @@ import { AirlineBillingCard } from "./AirlineBillingCard";
 import { useVendorRates } from "@/hooks/useVendorRates";
 import { seasonalAirportCharge } from "@/lib/handlingVendorCost";
 import OperatorSelect from "./OperatorSelect";
+import { canSeeCharges } from "@/lib/chargeVisibility";
+import { formatTimeInput } from "@/components/ui/masked-time-input";
 import { HANDLING_CLEARANCE_TYPES } from "@/components/clearances/ClearanceTypes";
 
 const currencyOptions = ["USD", "EUR", "EGP"] as const;
@@ -166,10 +168,9 @@ function DatePickerField({ label, value, onChange, readOnly }: { label: string; 
 function TimeField({ label, value, onChange, readOnly }: { label: string; value: string; onChange?: (v: string) => void; readOnly?: boolean }) {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!onChange) return;
-    let v = e.target.value.replace(/[^0-9:]/g, "");
-    if (v.length === 2 && !v.includes(":") && (value || "").length !== 3) v += ":";
-    if (v.length > 5) v = v.slice(0, 5);
-    onChange(v);
+    const prev = value || "";
+    // Deleting the colon leaves the two hour digits so the value can be corrected.
+    onChange(e.target.value.length < prev.length ? e.target.value.replace(/[^0-9:]/g, "").replace(/:$/, "") : formatTimeInput(e.target.value, prev));
   };
   return (
     <FormField label={label}>
@@ -178,7 +179,7 @@ function TimeField({ label, value, onChange, readOnly }: { label: string; value:
         value={value || ""}
         onChange={handleChange}
         readOnly={readOnly}
-        placeholder="HH:MM"
+        inputMode="numeric"
         maxLength={5}
       />
     </FormField>
@@ -193,7 +194,7 @@ function DelayDurationField({ minutes, onChange }: { minutes: number; onChange: 
   }, [minutes]);
   const invalid = text.length === 5 && durationToMinutes(text) === null;
   return (
-    <FormField label="HH:MM">
+    <FormField label="Timing (HH:MM)">
       <input
         className={`${inputCls} ${invalid ? "border-destructive" : ""}`}
         inputMode="numeric" maxLength={5} aria-invalid={invalid} value={text}
@@ -341,6 +342,8 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
   const [activeTab, setActiveTab] = useState<ReportTab>("flight");
   // Airlines billed only through their handling contract carry no civil aviation or passenger-fee charges.
   const contractOnly = isContractOnlyAirline(data.operator);
+  // Fees and totals are for the accounts portals only.
+  const showCharges = canSeeCharges(activeChannel);
   const visibleTabs = REPORT_TABS.filter(t => !(contractOnly && t.key === "civil-aviation"));
   useEffect(() => {
     if (contractOnly && activeTab === "civil-aviation") setActiveTab("flight");
@@ -663,10 +666,10 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <div className="hidden md:flex flex-col items-end px-4 py-2.5 rounded-xl bg-card/70 border">
+              {showCharges && <div className="hidden md:flex flex-col items-end px-4 py-2.5 rounded-xl bg-card/70 border">
                 <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Total Cost</span>
                 <span className="text-lg font-bold text-success">{data.currency || "USD"} {totalCostPreview}</span>
-              </div>
+              </div>}
             </div>
           </div>
         </div>
@@ -775,19 +778,19 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                   </FormField>
                   <FormField label="Confirmation No"><input className={inputCls} value={data.confirmationNo || ""} onChange={e => set("confirmationNo", e.target.value)} /></FormField>
                   <FormField label="Performed By"><input className={inputCls} value={data.performedBy || ""} onChange={e => set("performedBy", e.target.value)} /></FormField>
-                  <FormField label="Currency">
+                  {showCharges && !contractOnly && <FormField label="Currency">
                     <select className={selectCls} value={data.currency} onChange={e => set("currency", e.target.value as any)}>
                       {currencyOptions.map(c => <option key={c}>{c}</option>)}
                     </select>
-                  </FormField>
+                  </FormField>}
                 </div>
               </Section>
-              <Section title="Services & Tags" accent="text-accent" iconBg="bg-accent/10">
+              {!contractOnly && <Section title="Services & Tags" accent="text-accent" iconBg="bg-accent/10">
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   <FormField label="Project Tags"><input className={inputCls} value={data.projectTags || ""} onChange={e => set("projectTags", e.target.value)} /></FormField>
                   <FormField label="Check-In System"><input className={inputCls} value={data.checkInSystem || ""} onChange={e => set("checkInSystem", e.target.value)} /></FormField>
                 </div>
-              </Section>
+              </Section>}
             </div>
           )}
 
@@ -817,7 +820,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                   <FormField label="Total Foreign Pax OUT"><input type="number" className={readOnlyCls} value={data.totalForeignPaxOut || ""} readOnly /></FormField>
                 </div>
               </Section>
-              {!contractOnly && <Section title="Estimated Billing (Preview Only)" icon={<DollarSign size={14} />} accent="text-success" iconBg="bg-success/10">
+              {!contractOnly && showCharges && <Section title="Estimated Billing (Preview Only)" icon={<DollarSign size={14} />} accent="text-success" iconBg="bg-success/10">
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   <FormField label="Estimated Foreign Pax Bill (USD)"><input type="number" step="0.01" className={readOnlyCls} value={data.estimatedForeignBill || ""} readOnly /></FormField>
                   <FormField label="Estimated Local Pax Bill (EGP)"><input type="number" step="0.01" className={readOnlyCls} value={data.estimatedLocalBill || ""} readOnly /></FormField>
@@ -871,7 +874,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
               >
                 {delays.length === 0 && <p className="text-xs text-muted-foreground italic">No delays recorded.</p>}
                 {delays.map((d, i) => (
-                  <div key={i} className="grid grid-cols-[1fr_96px_2fr_auto] gap-2 mb-2 items-end">
+                  <div key={i} className="grid grid-cols-[1fr_140px_2fr_auto] gap-2 mb-2 items-end">
                     <FormField label={`DLY Code ${i + 1}`}>
                       <select className={selectCls} value={d.code} onChange={e => setDelay(i, "code", e.target.value)}>
                         <option value="">— Select —</option>
@@ -902,7 +905,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                   <DatePickerField label="Departure Date" value={data.departureDate || ""} onChange={() => {}} readOnly />
                 </div>
               </Section>
-              <Section title="Charges Summary" icon={<DollarSign size={14} />} accent="text-success" iconBg="bg-success/10"
+              {showCharges && <Section title="Charges Summary" icon={<DollarSign size={14} />} accent="text-success" iconBg="bg-success/10"
                 right={<span className="text-sm font-bold text-success">{data.currency || "USD"} {(data.civilAviationFee || 0).toFixed(2)}</span>}
               >
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -911,7 +914,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                   <FormField label="Housing Charge ($)"><input type="number" className={readOnlyCls} value={data.housingCharge || ""} readOnly /></FormField>
                   <FormField label="Total Civil Aviation ($)"><input type="number" className={readOnlyCls + " font-bold"} value={data.civilAviationFee || ""} readOnly /></FormField>
                 </div>
-              </Section>
+              </Section>}
               <Section title="Optional Services (Qty — Included in Egyptian/EGP Bill)" accent="text-warning" iconBg="bg-warning/10">
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   <FormField label="Fire Cart Qty"><input type="number" className={inputCls} value={data.fireCartQty || ""} onChange={e => set("fireCartQty", +e.target.value)} /></FormField>
@@ -954,6 +957,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                 paxIn: (data.foreignPaxIn || 0) + (data.infantIn || 0), paxOut: data.totalDepartingPax || 0,
               }}
               readOnly={isLocked}
+              hideAmounts={!showCharges}
             />
           )}
 
@@ -977,12 +981,13 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
               }}
               readOnly={isLocked}
               providerLocked={contractOnly}
+              hideCosts={!showCharges}
             />
           )}
 
           {activeTab === "catering" && (
             <Section title="Catering" icon={<UtensilsCrossed size={14} />}
-              right={<span className="text-sm font-bold text-success">{data.currency || "USD"} {(data.cateringCharge || 0).toFixed(2)}</span>}
+              right={showCharges ? <span className="text-sm font-bold text-success">{data.currency || "USD"} {(data.cateringCharge || 0).toFixed(2)}</span> : undefined}
             >
               <div className="space-y-3">
                 <p className="text-xs text-primary font-semibold">{data.flightNo} / {data.route}</p>
@@ -993,8 +998,8 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                         <th className="data-table-header px-4 py-2.5 text-left">Catering Item</th>
                         <th className="data-table-header px-4 py-2.5 text-left">Supplier</th>
                         <th className="data-table-header px-4 py-2.5 text-left w-24">Quantity</th>
-                        <th className="data-table-header px-4 py-2.5 text-left w-28">Price / Unit</th>
-                        <th className="data-table-header px-4 py-2.5 text-left w-28">Total</th>
+                        {showCharges && <th className="data-table-header px-4 py-2.5 text-left w-28">Price / Unit</th>}
+                        {showCharges && <th className="data-table-header px-4 py-2.5 text-left w-28">Total</th>}
                         <th className="data-table-header px-4 py-2.5 w-10"></th>
                       </tr>
                     </thead>
@@ -1007,8 +1012,8 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                           <td className="px-4 py-2"><input className={inputCls} value={item.catering_item} onChange={e => setCateringLine(i, "catering_item", e.target.value)} /></td>
                           <td className="px-4 py-2"><input className={inputCls} value={item.supplier} onChange={e => setCateringLine(i, "supplier", e.target.value)} /></td>
                           <td className="px-4 py-2"><input type="number" className={inputCls} value={item.quantity} onChange={e => setCateringLine(i, "quantity", +e.target.value)} /></td>
-                          <td className="px-4 py-2"><input type="number" step="0.01" className={inputCls} value={item.price_per_unit} onChange={e => setCateringLine(i, "price_per_unit", +e.target.value)} /></td>
-                          <td className="px-4 py-2 font-semibold text-foreground">{item.total.toFixed(2)}</td>
+                          {showCharges && <td className="px-4 py-2"><input type="number" step="0.01" className={inputCls} value={item.price_per_unit} onChange={e => setCateringLine(i, "price_per_unit", +e.target.value)} /></td>}
+                          {showCharges && <td className="px-4 py-2 font-semibold text-foreground">{item.total.toFixed(2)}</td>}
                           <td className="px-4 py-2"><button onClick={() => removeCateringLine(i)} className="text-destructive hover:text-destructive/80"><Trash2 size={14} /></button></td>
                         </tr>
                       ))}
@@ -1022,7 +1027,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
 
           {activeTab === "hotac" && (
             <Section title="HOTAC" icon={<BedDouble size={14} />}
-              right={<span className="text-sm font-bold text-success">{data.currency || "USD"} {(data.hotacCharge || 0).toFixed(2)}</span>}
+              right={showCharges ? <span className="text-sm font-bold text-success">{data.currency || "USD"} {(data.hotacCharge || 0).toFixed(2)}</span> : undefined}
             >
               <div className="space-y-3">
                 <p className="text-xs text-primary font-semibold">{data.flightNo} / {data.route}</p>
@@ -1034,8 +1039,8 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                         <th className="data-table-header px-4 py-2.5 text-left">Room Classification</th>
                         <th className="data-table-header px-4 py-2.5 text-left">Type of Service</th>
                         <th className="data-table-header px-4 py-2.5 text-left w-24">Quantity</th>
-                        <th className="data-table-header px-4 py-2.5 text-left w-28">Price / Night</th>
-                        <th className="data-table-header px-4 py-2.5 text-left w-28">Total</th>
+                        {showCharges && <th className="data-table-header px-4 py-2.5 text-left w-28">Price / Night</th>}
+                        {showCharges && <th className="data-table-header px-4 py-2.5 text-left w-28">Total</th>}
                         <th className="data-table-header px-4 py-2.5 w-10"></th>
                       </tr>
                     </thead>
@@ -1049,8 +1054,8 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                           <td className="px-4 py-2"><input className={inputCls} value={item.room_classification} onChange={e => setHotacLine(i, "room_classification", e.target.value)} /></td>
                           <td className="px-4 py-2"><input className={inputCls} value={item.type_of_service} onChange={e => setHotacLine(i, "type_of_service", e.target.value)} /></td>
                           <td className="px-4 py-2"><input type="number" className={inputCls} value={item.quantity} onChange={e => setHotacLine(i, "quantity", +e.target.value)} /></td>
-                          <td className="px-4 py-2"><input type="number" step="0.01" className={inputCls} value={item.price_per_night} onChange={e => setHotacLine(i, "price_per_night", +e.target.value)} /></td>
-                          <td className="px-4 py-2 font-semibold text-foreground">{item.total.toFixed(2)}</td>
+                          {showCharges && <td className="px-4 py-2"><input type="number" step="0.01" className={inputCls} value={item.price_per_night} onChange={e => setHotacLine(i, "price_per_night", +e.target.value)} /></td>}
+                          {showCharges && <td className="px-4 py-2 font-semibold text-foreground">{item.total.toFixed(2)}</td>}
                           <td className="px-4 py-2"><button onClick={() => removeHotacLine(i)} className="text-destructive hover:text-destructive/80"><Trash2 size={14} /></button></td>
                         </tr>
                       ))}
@@ -1065,7 +1070,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
           {activeTab === "fuel-handling" && (
             <div className="space-y-4">
               <Section title="Fuel" icon={<Fuel size={14} />}
-                right={<span className="text-sm font-bold text-success">{data.currency || "USD"} {(data.fuelCharge || 0).toFixed(2)}</span>}
+                right={showCharges ? <span className="text-sm font-bold text-success">{data.currency || "USD"} {(data.fuelCharge || 0).toFixed(2)}</span> : undefined}
               >
                 <div className="space-y-3">
                   <div className="overflow-x-auto rounded-lg border">
@@ -1075,8 +1080,8 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                           <th className="data-table-header px-4 py-2.5 text-left">Fuel Type</th>
                           <th className="data-table-header px-4 py-2.5 text-left">Supplier</th>
                           <th className="data-table-header px-4 py-2.5 text-left w-24">Quantity</th>
-                          <th className="data-table-header px-4 py-2.5 text-left w-28">Price / Unit</th>
-                          <th className="data-table-header px-4 py-2.5 text-left w-28">Total</th>
+                          {showCharges && <th className="data-table-header px-4 py-2.5 text-left w-28">Price / Unit</th>}
+                          {showCharges && <th className="data-table-header px-4 py-2.5 text-left w-28">Total</th>}
                           <th className="data-table-header px-4 py-2.5 w-10"></th>
                         </tr>
                       </thead>
@@ -1089,8 +1094,8 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                             <td className="px-4 py-2"><input className={inputCls} value={item.fuel_type} onChange={e => setFuelLine(i, "fuel_type", e.target.value)} /></td>
                             <td className="px-4 py-2"><input className={inputCls} value={item.supplier} onChange={e => setFuelLine(i, "supplier", e.target.value)} /></td>
                             <td className="px-4 py-2"><input type="number" className={inputCls} value={item.quantity} onChange={e => setFuelLine(i, "quantity", +e.target.value)} /></td>
-                            <td className="px-4 py-2"><input type="number" step="0.01" className={inputCls} value={item.price_per_unit} onChange={e => setFuelLine(i, "price_per_unit", +e.target.value)} /></td>
-                            <td className="px-4 py-2 font-semibold text-foreground">{item.total.toFixed(2)}</td>
+                            {showCharges && <td className="px-4 py-2"><input type="number" step="0.01" className={inputCls} value={item.price_per_unit} onChange={e => setFuelLine(i, "price_per_unit", +e.target.value)} /></td>}
+                            {showCharges && <td className="px-4 py-2 font-semibold text-foreground">{item.total.toFixed(2)}</td>}
                             <td className="px-4 py-2"><button onClick={() => removeFuelLine(i)} className="text-destructive hover:text-destructive/80"><Trash2 size={14} /></button></td>
                           </tr>
                         ))}
@@ -1101,7 +1106,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                 </div>
               </Section>
 
-              <Section title="Handling & Totals" icon={<DollarSign size={14} />} accent="text-success" iconBg="bg-success/10"
+              {showCharges && <Section title="Handling & Totals" icon={<DollarSign size={14} />} accent="text-success" iconBg="bg-success/10"
                 right={<span className="text-sm font-bold text-success">{data.currency || "USD"} {totalCostPreview}</span>}
               >
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -1117,7 +1122,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
                     <input type="number" className={readOnlyCls + " font-bold text-success"} value={totalCostPreview} readOnly />
                   </FormField>
                 </div>
-              </Section>
+              </Section>}
             </div>
           )}
         </div>
@@ -1125,7 +1130,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
         {/* Footer */}
         {viewOnly ? (
           <div className="bg-card border-t px-6 py-3 flex items-center justify-between">
-            <div className="text-xs text-muted-foreground">Read-only view · <strong className="text-foreground">{data.currency || "USD"} {totalCostPreview}</strong> total</div>
+            <div className="text-xs text-muted-foreground">Read-only view{showCharges && <> · <strong className="text-foreground">{data.currency || "USD"} {totalCostPreview}</strong> total</>}</div>
             <button onClick={onCancel} className="toolbar-btn-outline">Close</button>
           </div>
         ) : reviewMode ? (
@@ -1168,8 +1173,10 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
         ) : (
           <div className="bg-card border-t px-6 py-3 flex flex-wrap gap-3 items-center justify-between">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              {showCharges && <>
               <span className="h-2 w-2 rounded-full bg-success animate-pulse" />
               <span>Auto-calculated • <strong className="text-foreground">{data.currency || "USD"} {totalCostPreview}</strong> total</span>
+              </>}
             </div>
             <div className="flex gap-2">
               <button onClick={onCancel} className="toolbar-btn-outline">Cancel</button>
