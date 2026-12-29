@@ -58,3 +58,4 @@
 - [ ] Catering, fuel and hotel line prices and the calculated civil aviation amounts are not locked to Accounts in the database — waits on the user's decision
 - [x] Security/Handling account split: station accounts and secops see Security only, operations sees Handling only; security report view closed to people not signed in (owner approved 29/12/2026)
 - [x] Handling station accounts created for CAI, SPX, ATZ, HMB, LXR and Borg El Arab (ALY); each checked by signing in
+- [x] Account / Operator locked for Station and Operations in Handling service reports (screen and database)

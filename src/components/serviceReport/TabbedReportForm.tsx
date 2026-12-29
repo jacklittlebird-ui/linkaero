@@ -34,6 +34,7 @@ import { useVendorRates } from "@/hooks/useVendorRates";
 import { seasonalAirportCharge } from "@/lib/handlingVendorCost";
 import OperatorSelect from "./OperatorSelect";
 import { canSeeCharges } from "@/lib/chargeVisibility";
+import { isOperatorLocked } from "@/lib/operatorLock";
 import { formatTimeInput } from "@/components/ui/masked-time-input";
 import { HANDLING_CLEARANCE_TYPES } from "@/components/clearances/ClearanceTypes";
 
@@ -345,6 +346,8 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
   const contractOnly = isContractOnlyAirline(data.operator);
   // Fees and totals are for the accounts portals only.
   const showCharges = canSeeCharges(activeChannel);
+  const [openedOperator] = useState(data.operator);
+  const operatorLocked = isOperatorLocked(activeChannel, openedOperator);
   const visibleTabs = REPORT_TABS.filter(t => !(contractOnly && t.key === "civil-aviation"));
   useEffect(() => {
     if (contractOnly && activeTab === "civil-aviation") setActiveTab("flight");
@@ -465,6 +468,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
 
   const set = (key: keyof ReportFormData, val: any) => {
     if (viewOnly) return;
+    if (key === "operator" && operatorLocked) return;
     if (reviewMode && key !== "operator" && key !== "skdType") return;
     const updated = { ...data, [key]: val };
     if (key === "handlingType" && val !== data.handlingType) {
@@ -739,7 +743,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
         {/* Review Mode Banner */}
         {reviewMode && !viewOnly && (
           <div className="px-6 py-3 bg-info/10 border-b border-info/30 flex items-center justify-between gap-2 text-sm text-info">
-            <span className="flex items-center gap-2"><Clock size={16} className="shrink-0" /><strong>Review Mode:</strong> Most fields are read-only. Operations can edit <strong>Airline</strong> and <strong>SKD Type</strong> in the Flight tab, then click Save.</span>
+            <span className="flex items-center gap-2"><Clock size={16} className="shrink-0" /><strong>Review Mode:</strong> Most fields are read-only. Operations can edit {!operatorLocked && <><strong>Airline</strong> and </>}<strong>SKD Type</strong> in the Flight tab, then click Save.</span>
             <button type="button" onClick={handleSave} className="toolbar-btn-primary h-8 shrink-0">Save Changes</button>
           </div>
         )}
@@ -769,7 +773,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
             <div className="space-y-4">
               <Section title="Flight Info" icon={<Plane size={14} />}>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <OperatorSelect value={data.operator || ""} onChange={v => set("operator", v)} disabled={viewOnly} reviewEditable={reviewEditable} />
+                  <OperatorSelect value={data.operator || ""} onChange={v => set("operator", v)} disabled={viewOnly || operatorLocked} reviewEditable={reviewEditable && !operatorLocked} />
                   <FormField label="Flight Number"><input className={inputCls} value={data.flightNo || ""} onChange={e => set("flightNo", e.target.value)} placeholder="TO123/4" /></FormField>
                   <FormField label="Station">
                     {lockedStationName ? (
@@ -955,7 +959,7 @@ export default function TabbedReportForm({ data, onChange, onSave, onCancel, tit
 
           {activeTab === "handling" && (
             <div className="rounded-xl border bg-card p-4 mb-4 grid md:grid-cols-3 gap-4 items-end">
-              <OperatorSelect value={data.operator || ""} onChange={v => set("operator", v)} disabled={viewOnly} reviewEditable={reviewEditable} />
+              <OperatorSelect value={data.operator || ""} onChange={v => set("operator", v)} disabled={viewOnly || operatorLocked} reviewEditable={reviewEditable && !operatorLocked} />
               <FormField label="Service Type">
                 <select aria-label="Service Type" className={selectCls} disabled={isLocked} value={data.handlingType || "Turn Around"} onChange={e => set("handlingType", e.target.value)}>
                   {data.handlingType && !HANDLING_CLEARANCE_TYPES.includes(data.handlingType) && <option value={data.handlingType}>{data.handlingType}</option>}

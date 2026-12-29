@@ -358,6 +358,13 @@
       "when": 1798548157610,
       "tag": "0050_restrict_security_dispatch_view",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798549363134,
+      "tag": "0051_lock_report_operator_for_station_and_operations",
+      "breakpoints": true
     }
   ]
 }
