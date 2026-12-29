@@ -18,7 +18,8 @@ const fixtures = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/contexts/ChannelContext", () => ({ useChannel: () => ({ activeChannel: "station", isAdmin: false }) }));
+const access = vi.hoisted(() => ({ scope: null as "security" | "handling" | null }));
+vi.mock("@/contexts/ChannelContext", () => ({ useChannel: () => ({ activeChannel: "station", isAdmin: false, serviceScope: access.scope }) }));
 vi.mock("@/contexts/UserStationContext", () => ({ useUserStation: () => ({ station: "CAI", isStationScoped: true }) }));
 vi.mock("@/data/serviceReports", () => ({ useServiceReportsFS: () => ({ data: fixtures.reports, isLoading: false }) }));
 vi.mock("@/hooks/useSupabaseQuery", () => ({ useSupabaseTable: () => ({ data: [] }) }));
@@ -40,10 +41,26 @@ vi.mock("@/components/serviceReport/TabbedReportForm", () => ({
 }));
 
 import ServiceReportPage from "@/pages/ServiceReport";
-afterEach(cleanup);
+afterEach(() => { cleanup(); access.scope = null; });
 function openHandling() {
   render(<MemoryRouter initialEntries={["/service-report?tab=handling"]}><ServiceReportPage /></MemoryRouter>);
 }
+
+describe("Accounts limited to one service", () => {
+  it("shows a Security account no Handling tab or flights, even from a Handling link", () => {
+    access.scope = "security";
+    openHandling();
+    expect(screen.queryByRole("tab", { name: "Handling" })).toBeNull();
+    expect(screen.queryByText(/JZR-/)).toBeNull();
+    expect(screen.getByRole("tab", { name: "Security" })).toHaveAttribute("data-state", "active");
+  });
+  it("shows a Handling account no Security tab", () => {
+    access.scope = "handling";
+    openHandling();
+    expect(screen.queryByRole("tab", { name: "Security" })).toBeNull();
+    expect(screen.getByRole("row", { name: /JZR-PENDING/ })).toBeInTheDocument();
+  });
+});
 
 describe("Station Handling access", () => {
   it("shows matching clearance Handling flights and opens their completion form", () => {

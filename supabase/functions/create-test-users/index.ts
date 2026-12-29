@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { requireAdmin } from "../_shared/requireAdmin.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -61,6 +62,8 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
   );
+  const denied = await requireAdmin(req, supabaseAdmin, corsHeaders);
+  if (denied) return denied;
 
   const { data: adminList } = await supabaseAdmin.auth.admin.listUsers();
   const results: any[] = [];
@@ -96,13 +99,6 @@ Deno.serve(async (req) => {
   );
   results.push(...clearancePortalResults);
 
-  // 5) Operations Portal: operations@linkagency.com
-  const opsPortalResults = await ensureUser(supabaseAdmin, adminList,
-    "operations@linkagency.com", "Ops#12345", "Operations Portal",
-    ["operations"]
-  );
-  results.push(...opsPortalResults);
-
   // 6) Accounts Receivable Portal: accrec@linkagency.com
   const accrecPortalResults = await ensureUser(supabaseAdmin, adminList,
     "accrec@linkagency.com", "Accrec#12345", "Accounts Receivable Portal",
@@ -116,13 +112,6 @@ Deno.serve(async (req) => {
     ["contracts"]
   );
   results.push(...contractsPortalResults);
-
-  // 8) HBE Station Portal: hbestn@linkagency.com (Borg El Arab)
-  const hbeStationResults = await ensureUser(supabaseAdmin, adminList,
-    "hbestn@linkagency.com", "Hbesec12345", "HBE Station - Borg El Arab",
-    ["station_ops"], "HBE"
-  );
-  results.push(...hbeStationResults);
 
   // 9) Accounts Payable Portal: accpay@linkagency.com
   const accpayPortalResults = await ensureUser(supabaseAdmin, adminList,

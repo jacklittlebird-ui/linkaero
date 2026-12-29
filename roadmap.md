@@ -56,3 +56,5 @@
 - [x] Final review: Handling Fee and provider cost changeable only by Accounts (database rule), approve/reject only by Operations, provider price lists hidden from Station/Operations, HH:MM checked in form and database, Accounts can now save Handling reports, list updates at once after Approve/Reject; verified in the app and against the database with a temporary test account on three test flights (all removed)
 - [ ] Stored amounts on saved reports, invoices and airline contract prices are still readable through the data connection by Station/Operations accounts (hidden on screen only) — needs a change to the protected flight views; waits on the user's approval
 - [ ] Catering, fuel and hotel line prices and the calculated civil aviation amounts are not locked to Accounts in the database — waits on the user's decision
+- [x] Security/Handling account split: station accounts and secops see Security only, operations sees Handling only; security report view closed to people not signed in (owner approved 29/12/2026)
+- [ ] Station accounts for Handling — waits on the usernames and passwords from the user

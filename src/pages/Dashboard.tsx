@@ -19,6 +19,7 @@ import {
 import WelcomeBanner from "@/components/dashboard/WelcomeBanner";
 import SecurityScopedDashboard from "@/components/dashboard/SecurityScopedDashboard";
 import { canSeeService } from "@/lib/serviceScope";
+import { reviewStatusForUi } from "@/pages/ServiceReport";
 import { channelHomePath } from "@/lib/channelHome";
 
 /* ============================================================

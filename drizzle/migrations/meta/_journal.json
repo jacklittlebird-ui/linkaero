@@ -351,6 +351,13 @@
       "when": 1798548001525,
       "tag": "0049_service_scopes_security_handling_split",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798548157610,
+      "tag": "0050_restrict_security_dispatch_view",
+      "breakpoints": true
     }
   ]
 }
