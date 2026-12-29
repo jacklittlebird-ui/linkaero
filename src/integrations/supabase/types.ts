@@ -12787,6 +12787,28 @@ export type Database = {
         }
         Relationships: []
       }
+      user_service_scopes: {
+        Row: {
+          created_at: string
+          scope: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          scope: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          scope?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       vat_returns: {
         Row: {
           breakdown: Json | null
@@ -14358,6 +14380,10 @@ export type Database = {
         Returns: string
       }
       current_customer_airline_iata: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      current_service_scope: {
         Args: Record<PropertyKey, never>
         Returns: string
       }

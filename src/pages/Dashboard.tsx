@@ -17,6 +17,8 @@ import {
   StatTile, TrendCard, ProgressRow, Section, ActivityItem, last7DaysCounts, relTime,
 } from "@/components/dashboard/DashboardPrimitives";
 import WelcomeBanner from "@/components/dashboard/WelcomeBanner";
+import SecurityScopedDashboard from "@/components/dashboard/SecurityScopedDashboard";
+import { canSeeService } from "@/lib/serviceScope";
 import { channelHomePath } from "@/lib/channelHome";
 
 /* ============================================================
@@ -142,13 +144,14 @@ function ClearanceDashboard() {
    STATION DASHBOARD
    ============================================================ */
 function StationDashboard() {
+  const showSecurity = canSeeService(useChannel().serviceScope, "security");
   const { data: reports = [] } = useQuery({
     queryKey: ["dash_reports"],
     queryFn: async () => {
       const { data } = await supabase.from("v_service_report_with_flight")
         .select("id,flight_no,operator,station,review_status,total_cost,arrival_date,created_at,handling_type,total_departing_pax")
         .order("created_at", { ascending: false });
-      return data || [];
+      return (data || []).map((r) => ({ ...r, review_status: reviewStatusForUi(r.review_status) }));
     },
   });
   const { data: schedules = [] } = useQuery({
@@ -192,8 +195,8 @@ function StationDashboard() {
         <div className="space-y-2">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide px-1">Quick actions</p>
           <QuickAction label="New Service Report" icon={FileBarChart2} to="/service-report" tone="primary" />
-          <QuickAction label="Security Reports" icon={Shield} to="/security-service-reports" tone="info" />
-          <QuickAction label="Irregularity" icon={AlertTriangle} to="/irregularity-reports" tone="warning" />
+          {showSecurity && <QuickAction label="Security Reports" icon={Shield} to="/security-service-reports" tone="info" />}
+          {showSecurity && <QuickAction label="Irregularity" icon={AlertTriangle} to="/irregularity-reports" tone="warning" />}
           <QuickAction label="Lost & Found" icon={Briefcase} to="/lost-found" tone="indigo" />
         </div>
       </div>
@@ -305,17 +308,19 @@ function ContractsDashboard() {
    OPERATIONS CHANNEL DASHBOARD
    ============================================================ */
 function OperationsChannelDashboard() {
+  const showSecurity = canSeeService(useChannel().serviceScope, "security");
   const { data: reports = [] } = useQuery({
     queryKey: ["dash_ops_reports"],
     queryFn: async () => {
       const { data } = await supabase.from("v_service_report_with_flight")
         .select("id,flight_no,operator,station,review_status,arrival_date,total_cost,created_at,reviewed_at")
         .order("created_at", { ascending: false });
-      return data || [];
+      return (data || []).map((r) => ({ ...r, review_status: reviewStatusForUi(r.review_status) }));
     },
   });
   const { data: irregs = [] } = useQuery({
     queryKey: ["dash_ops_irregs"],
+    enabled: showSecurity,
     queryFn: async () => { const { data } = await supabase.from("irregularity_reports").select("id,status,severity,created_at"); return data || []; },
   });
 
@@ -339,7 +344,7 @@ function OperationsChannelDashboard() {
         <StatTile label="Pending" value={pendingReview} icon={Clock} tone="warning" hint="Action required" />
         <StatTile label="Approved Today" value={approvedToday} icon={CheckCircle2} tone="success" />
         <StatTile label="Rejected" value={rejected} icon={XCircle} tone="destructive" />
-        <StatTile label="Open Irregularities" value={openIrreg} icon={AlertTriangle} tone="destructive" />
+        {showSecurity && <StatTile label="Open Irregularities" value={openIrreg} icon={AlertTriangle} tone="destructive" />}
         <StatTile label="Total Reports" value={reports.length} icon={FileBarChart2} tone="primary" />
       </div>
 
@@ -379,8 +384,8 @@ function OperationsChannelDashboard() {
         <div className="space-y-2">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide px-1">Quick actions</p>
           <QuickAction label="Review Queue" icon={Eye} to="/service-report" tone="primary" badge={pendingReview} />
-          <QuickAction label="Station Dispatch" icon={Truck} to="/station-dispatch" tone="info" />
-          <QuickAction label="Irregularities" icon={AlertTriangle} to="/irregularity-reports" tone="destructive" badge={openIrreg} />
+          {showSecurity && <QuickAction label="Station Dispatch" icon={Truck} to="/station-dispatch" tone="info" />}
+          {showSecurity && <QuickAction label="Irregularities" icon={AlertTriangle} to="/irregularity-reports" tone="destructive" badge={openIrreg} />}
           <QuickAction label="Bulletins" icon={Bell} to="/bulletins" tone="warning" />
         </div>
       </div>
@@ -584,14 +589,16 @@ function ChannelDashboardContent({ channel }: { channel: Channel }) {
 }
 
 export default function DashboardPage() {
-  const { activeChannel, loading } = useChannel();
+  const { activeChannel, loading, serviceScope } = useChannel();
   if (loading) return null;
   const homePath = channelHomePath(activeChannel);
   if (homePath !== "/") return <Navigate to={homePath} replace />;
   return (
     <div className="space-y-5">
       <WelcomeBanner />
-      <ChannelDashboardContent channel={activeChannel} />
+      {serviceScope === "security" && (activeChannel === "station" || activeChannel === "operations")
+        ? <SecurityScopedDashboard />
+        : <ChannelDashboardContent channel={activeChannel} />}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import "@/i18n";
+import { filterNavForScope } from "@/lib/serviceScope";
 import { useChannel } from "@/contexts/ChannelContext";
 import { getNavForChannel, type NavChild } from "@/config/channelNavConfig";
 import { ChannelSwitcher } from "./ChannelSwitcher";
@@ -18,12 +19,12 @@ interface SidebarProps {
 export default function Sidebar({ onNavigate, collapsed = false }: SidebarProps) {
   const location = useLocation();
   const currentPath = location.pathname;
-  const { activeChannel } = useChannel();
+  const { activeChannel, serviceScope } = useChannel();
   const { t } = useTranslation();
   const tSection = (label: string) => t(`nav.sections.${label}`, label);
   const tItem = (label: string) => t(`nav.items.${label}`, label);
 
-  const navSections = getNavForChannel(activeChannel);
+  const navSections = filterNavForScope(getNavForChannel(activeChannel), serviceScope);
 
   const isChildActive = (children: NavChild[]) =>
     children.some(c => currentPath === c.path);

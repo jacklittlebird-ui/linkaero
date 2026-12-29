@@ -3,7 +3,7 @@
 // it without creating a circular import.
 // localStorage is used (not sessionStorage) so the cache survives new tabs
 // and reloads — roles are "almost static" per the architecture blueprint.
-const ROLES_CACHE_PREFIX = "linkaero:user_roles:v2:";
+const ROLES_CACHE_PREFIX = "linkaero:user_roles:v3:";
 const ROLES_TS_SUFFIX = ":ts";
 // Within this window we trust the cached roles and skip the DB re-verify entirely.
 // Bumped from 10m → 45m: user_roles was the #5 slowest query with 12k+ calls.
@@ -40,12 +40,22 @@ export function writeCachedRoles(userId: string, roles: string[]) {
   } catch { /* ignore quota errors */ }
 }
 
+// The Security/Handling limit is cached with the roles and shares their freshness window.
+export function readCachedServiceScope(userId: string): string | null {
+  try { return storage?.getItem(ROLES_CACHE_PREFIX + userId + ":scope") || null; } catch { return null; }
+}
+
+export function writeCachedServiceScope(userId: string, scope: string | null) {
+  try { storage?.setItem(ROLES_CACHE_PREFIX + userId + ":scope", scope || ""); } catch { /* ignore quota errors */ }
+}
+
 export function clearCachedRoles(userId?: string) {
   try {
     if (!storage) return;
     if (userId) {
       storage.removeItem(ROLES_CACHE_PREFIX + userId);
       storage.removeItem(ROLES_CACHE_PREFIX + userId + ROLES_TS_SUFFIX);
+      storage.removeItem(ROLES_CACHE_PREFIX + userId + ":scope");
     } else {
       for (const k of Object.keys(storage)) {
         if (k.startsWith(ROLES_CACHE_PREFIX)) storage.removeItem(k);

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -17,6 +18,7 @@ import VehiclesPage from "./pages/Vehicles";
 
 import ServicesPage from "./pages/Services";
 import AirportChargesPage from "./pages/AirportCharges";
+import ServiceGate from "@/components/ServiceGate";
 import DashboardPage from "./pages/Dashboard";
 import ServiceReportPage from "./pages/ServiceReport";
 import InvoicesPage from "./pages/Invoices";
@@ -200,6 +202,12 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 function AppRoutes() {
   const { user, loading } = useAuth();
   useQueryTelemetry(queryClient);
+  // Loaded records belong to the account that loaded them; never show them to the next one.
+  const cacheOwner = useRef<string | undefined>(user?.id);
+  useEffect(() => {
+    if (cacheOwner.current && cacheOwner.current !== user?.id) queryClient.clear();
+    cacheOwner.current = user?.id;
+  }, [user?.id]);
   if (loading) return <div className="min-h-screen flex items-center justify-center"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
 
   return (
@@ -346,7 +354,7 @@ function AppRoutes() {
       <Route path="/settings" element={<ProtectedRoute><AppLayout><SettingsPage /></AppLayout></ProtectedRoute>} />
       <Route path="/audit-log" element={<ProtectedRoute><AppLayout><AuditLogPage /></AppLayout></ProtectedRoute>} />
       <Route path="/station-dispatch" element={<Navigate to="/service-report" replace />} />
-      <Route path="/irregularity-reports" element={<ProtectedRoute><AppLayout><IrregularityReportsPage /></AppLayout></ProtectedRoute>} />
+      <Route path="/irregularity-reports" element={<ProtectedRoute><AppLayout><ServiceGate service="security"><IrregularityReportsPage /></ServiceGate></AppLayout></ProtectedRoute>} />
       <Route path="/security-service-reports" element={<Navigate to="/service-report" replace />} />
       <Route path="/all-clearance-flights" element={<ProtectedRoute><AppLayout><AllClearanceFlightsPage /></AppLayout></ProtectedRoute>} />
       <Route path="/treasury" element={<ProtectedRoute><AppLayout><TreasuryPage /></AppLayout></ProtectedRoute>} />

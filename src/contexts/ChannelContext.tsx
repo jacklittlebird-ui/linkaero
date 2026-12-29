@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./AuthContext";
+import { parseServiceScope, type ServiceScope } from "@/lib/serviceScope";
 
 export type Channel = "clearance" | "station" | "contracts" | "operations" | "receivables" | "payables" | "general_accounts" | "treasury" | "admin";
 
@@ -51,11 +52,13 @@ interface ChannelContextType {
   loading: boolean;
   userRoles: string[];
   isAdmin: boolean;
+  /** Limits the account to one service; null = both. Enforced in the database too. */
+  serviceScope: ServiceScope;
 }
 
 const ChannelContext = createContext<ChannelContextType | undefined>(undefined);
 
-import { readCachedRoles, writeCachedRoles, clearCachedRoles, isCachedRolesFresh } from "@/lib/roleCache";
+import { readCachedRoles, writeCachedRoles, clearCachedRoles, isCachedRolesFresh, readCachedServiceScope, writeCachedServiceScope } from "@/lib/roleCache";
 
 // Re-export for backwards compatibility with any consumer that imported it
 // from this module before the cache was split out.
@@ -64,12 +67,14 @@ export { clearCachedRoles };
 export function ChannelProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [userRoles, setUserRoles] = useState<string[]>([]);
+  const [serviceScope, setServiceScope] = useState<ServiceScope>(null);
   const [activeChannel, setActiveChannel] = useState<Channel | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!user) {
       setUserRoles([]);
+      setServiceScope(null);
       setActiveChannel(null);
       setLoading(false);
       return;
@@ -80,6 +85,7 @@ export function ChannelProvider({ children }: { children: ReactNode }) {
     const cached = readCachedRoles(user.id);
     if (cached) {
       setUserRoles(cached);
+      setServiceScope(cached.includes("admin") ? null : parseServiceScope(readCachedServiceScope(user.id)));
       const available = rolesToChannels(cached);
       setActiveChannel(cached.includes("admin") ? "admin" : available[0]);
       setLoading(false);
@@ -94,9 +100,18 @@ export function ChannelProvider({ children }: { children: ReactNode }) {
 
     // 3. Otherwise re-verify against the DB once and refresh cache.
     const fetchRoles = async () => {
-      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+      const [{ data }, scopeRes] = await Promise.all([
+        supabase.from("user_roles").select("role").eq("user_id", user.id),
+        supabase.from("user_service_scopes").select("scope").eq("user_id", user.id).maybeSingle(),
+      ]);
       const roles = data?.map((r) => r.role) || [];
-      writeCachedRoles(user.id, roles);
+      const scope = roles.includes("admin") ? null : parseServiceScope(scopeRes.data?.scope);
+      // A failed lookup is not remembered, so the next page load asks again.
+      if (!scopeRes.error) {
+        writeCachedServiceScope(user.id, scope);
+        writeCachedRoles(user.id, roles);
+        setServiceScope(scope);
+      }
 
       setUserRoles((prev) =>
         prev.length === roles.length && prev.every((r, i) => r === roles[i]) ? prev : roles
@@ -118,7 +133,7 @@ export function ChannelProvider({ children }: { children: ReactNode }) {
 
   if (!user) {
     return (
-      <ChannelContext.Provider value={{ channels, activeChannel: resolvedChannel, setActiveChannel: setActiveChannel as (c: Channel) => void, loading: false, userRoles, isAdmin: false }}>
+      <ChannelContext.Provider value={{ channels, activeChannel: resolvedChannel, setActiveChannel: setActiveChannel as (c: Channel) => void, loading: false, userRoles, isAdmin: false, serviceScope }}>
         {children}
       </ChannelContext.Provider>
     );
@@ -126,14 +141,14 @@ export function ChannelProvider({ children }: { children: ReactNode }) {
 
   if (loading || !activeChannel) {
     return (
-      <ChannelContext.Provider value={{ channels, activeChannel: resolvedChannel, setActiveChannel: setActiveChannel as (c: Channel) => void, loading: true, userRoles, isAdmin }}>
+      <ChannelContext.Provider value={{ channels, activeChannel: resolvedChannel, setActiveChannel: setActiveChannel as (c: Channel) => void, loading: true, userRoles, isAdmin, serviceScope }}>
         {null}
       </ChannelContext.Provider>
     );
   }
 
   return (
-    <ChannelContext.Provider value={{ channels, activeChannel: resolvedChannel, setActiveChannel: setActiveChannel as (c: Channel) => void, loading, userRoles, isAdmin }}>
+    <ChannelContext.Provider value={{ channels, activeChannel: resolvedChannel, setActiveChannel: setActiveChannel as (c: Channel) => void, loading, userRoles, isAdmin, serviceScope }}>
       {children}
     </ChannelContext.Provider>
   );

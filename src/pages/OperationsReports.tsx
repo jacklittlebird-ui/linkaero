@@ -9,6 +9,8 @@ import { useServiceReportsFS } from "@/data/serviceReports";
 import { useDispatchBoardFS } from "@/data/dispatch";
 import { Shield, Plane, FileBarChart2, Download, ExternalLink, Loader2, Inbox, Printer, FileSpreadsheet, FileText } from "lucide-react";
 import { getTypeBadgeClass } from "@/lib/typeColors";
+import { useChannel } from "@/contexts/ChannelContext";
+import { canSeeService, resolveServiceTab } from "@/lib/serviceScope";
 import { useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { toast } from "@/hooks/use-toast";
@@ -250,8 +252,12 @@ function StatsTable({
 
 export default function OperationsReportsPage() {
   const navigate = useNavigate();
+  const { serviceScope } = useChannel();
+  const showSecurity = canSeeService(serviceScope, "security");
+  const showHandling = canSeeService(serviceScope, "handling");
   const { data: serviceReports = [], isLoading: loadingHandling } = useServiceReportsFS({ scope: "history" });
-  const { data: dispatches = [], isLoading: loadingSecurity } = useDispatchBoardFS({ scope: "history" });
+  const { data: allDispatches, isLoading: loadingSecurity } = useDispatchBoardFS({ scope: "history" });
+  const dispatches = useMemo(() => (showSecurity ? allDispatches || [] : []), [allDispatches, showSecurity]);
   const isLoading = loadingHandling || loadingSecurity;
 
   const [typeFilter, setTypeFilter] = useState<string>("all");
@@ -822,13 +828,13 @@ export default function OperationsReportsPage() {
         </div>
       </Card>
 
-      <Tabs defaultValue="security" className="w-full">
+      <Tabs key={serviceScope ?? "both"} defaultValue={resolveServiceTab(serviceScope, null)} className="w-full">
         <TabsList>
-          <TabsTrigger value="security" className="gap-1.5"><Shield size={14} /> Security</TabsTrigger>
-          <TabsTrigger value="handling" className="gap-1.5"><Plane size={14} /> Handling</TabsTrigger>
+          {showSecurity && (<TabsTrigger value="security" className="gap-1.5"><Shield size={14} /> Security</TabsTrigger>)}
+          {showHandling && (<TabsTrigger value="handling" className="gap-1.5"><Plane size={14} /> Handling</TabsTrigger>)}
         </TabsList>
 
-        <TabsContent value="security" className="space-y-4 mt-4">
+        {showSecurity && (<TabsContent value="security" className="space-y-4 mt-4">
           <StatsTable
             title="Security — By Service Type"
             rows={secByType}
@@ -868,9 +874,9 @@ export default function OperationsReportsPage() {
               onExportChart={() => exportCSV("security_by_station", secByStation, [], true)}
             />
           </div>
-        </TabsContent>
+        </TabsContent>)}
 
-        <TabsContent value="handling" className="space-y-4 mt-4">
+        {showHandling && (<TabsContent value="handling" className="space-y-4 mt-4">
           <StatsTable
             title="Handling — By Service Type"
             rows={handlingByType}
@@ -910,7 +916,7 @@ export default function OperationsReportsPage() {
               onExportChart={() => exportCSV("handling_day_night", handlingByDayNight, [], true)}
             />
           </div>
-        </TabsContent>
+        </TabsContent>)}
       </Tabs>
     </div>
   );

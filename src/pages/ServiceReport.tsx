@@ -22,6 +22,7 @@ import { Constants } from "@/integrations/supabase/types";
 import TabbedReportForm from "@/components/serviceReport/TabbedReportForm";
 import PipelineStepper, { derivePipelineStage, derivePipelineCompletedStages, resolvePipelineCreatedVia } from "@/components/serviceReport/PipelineStepper";
 import { useChannel } from "@/contexts/ChannelContext";
+import { canSeeService, resolveServiceTab } from "@/lib/serviceScope";
 import { canSeeCharges } from "@/lib/chargeVisibility";
 import { useUserStation } from "@/contexts/UserStationContext";
 import { SECURITY_CLEARANCE_TYPES } from "@/components/clearances/ClearanceTypes";
@@ -2124,28 +2125,27 @@ import SecurityServiceReportsPage from "@/pages/SecurityServiceReports";
 
 export default function ServiceReportPage() {
   const loc = useLocation();
-  const initialTab = (() => {
-    const p = new URLSearchParams(loc.search);
-    if (p.get("tab") === "handling") return "handling";
-    return "security";
-  })();
+  const { serviceScope } = useChannel();
+  const initialTab = resolveServiceTab(serviceScope, new URLSearchParams(loc.search).get("tab"));
+  const showSecurity = canSeeService(serviceScope, "security");
+  const showHandling = canSeeService(serviceScope, "handling");
   return (
     <div className="space-y-4">
-      <Tabs defaultValue={initialTab} className="w-full">
+      <Tabs key={serviceScope ?? "both"} defaultValue={initialTab} className="w-full">
         <TabsList className="mb-4 h-auto p-1.5">
-          <TabsTrigger value="security" className="gap-2 px-8 py-3 text-lg font-bold">
+          {showSecurity && (<TabsTrigger value="security" className="gap-2 px-8 py-3 text-lg font-bold">
             <Shield size={22} /> Security
-          </TabsTrigger>
-          <TabsTrigger value="handling" className="gap-2 px-8 py-3 text-lg font-bold">
+          </TabsTrigger>)}
+          {showHandling && (<TabsTrigger value="handling" className="gap-2 px-8 py-3 text-lg font-bold">
             <Wrench size={22} /> Handling
-          </TabsTrigger>
+          </TabsTrigger>)}
         </TabsList>
-        <TabsContent value="security">
+        {showSecurity && (<TabsContent value="security">
           <SecurityServiceReportsPage />
-        </TabsContent>
-        <TabsContent value="handling">
+        </TabsContent>)}
+        {showHandling && (<TabsContent value="handling">
           <HandlingServiceReportContent />
-        </TabsContent>
+        </TabsContent>)}
       </Tabs>
     </div>
   );
