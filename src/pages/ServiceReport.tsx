@@ -1357,7 +1357,7 @@ function HandlingServiceReportContent() {
 
   const [exporting, setExporting] = useState(false);
   const handleExport = async () => {
-    if (exporting) return;
+    if (exporting || isLoading || !filtered.length) return;
     if (!showCharges) {
       setExporting(true);
       try {
@@ -1644,7 +1644,7 @@ function HandlingServiceReportContent() {
             <button onClick={() => setViewMode("calendar")} className={`flex items-center gap-1 px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === "calendar" ? "bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted"}`}><CalendarDays size={13} /> Calendar</button>
           </div>
           <button onClick={() => fileInputRef.current?.click()} className="toolbar-btn-success"><Upload size={14} /> Upload Excel</button>
-          <button onClick={handleExport} disabled={exporting} className="toolbar-btn-outline"><Download size={14} /> {exporting ? "Exporting…" : "Export"}</button>
+          <button onClick={handleExport} disabled={exporting || isLoading || !filtered.length} className="toolbar-btn-outline"><Download size={14} /> {exporting ? "Exporting…" : "Export"}</button>
           {isOperationsView && (
             <button
               disabled={bulkApproving}

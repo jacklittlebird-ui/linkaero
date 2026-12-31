@@ -1880,7 +1880,7 @@ export default function SecurityServiceReportsPage() {
   // dialog props / local UI state are never used as fallbacks.
   const [exporting, setExporting] = useState(false);
   const handleExport = async () => {
-    if (exporting) return;
+    if (exporting || isLoading || !filtered.length) return;
     if (!showCharges) {
       setExporting(true);
       try {
@@ -2462,7 +2462,7 @@ export default function SecurityServiceReportsPage() {
               <CalendarDays size={12} /> Calendar
             </button>
           </div>
-          <button onClick={handleExport} disabled={exporting} className="toolbar-btn-outline"><Download size={14} /> {exporting ? "Exporting…" : "Export"}</button>
+          <button onClick={handleExport} disabled={exporting || isLoading || !filtered.length} className="toolbar-btn-outline"><Download size={14} /> {exporting ? "Exporting…" : "Export"}</button>
         </div>
 
         {recordsView === "calendar" ? (

@@ -483,7 +483,7 @@ export default function ClearancesPage() {
 
   const [exporting, setExporting] = useState(false);
   const handleExport = async () => {
-    if (exporting) return;
+    if (exporting || isLoading || !filtered.length) return;
     setExporting(true);
     try {
       const rows = await loadOperationalExport(serviceCategory, filtered.map(c => c.id));
@@ -504,7 +504,7 @@ export default function ClearancesPage() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw size={14} className="mr-1" /> Refresh</Button>
-          <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting}><Download size={14} className="mr-1" /> {exporting ? "Exporting…" : "Export"}</Button>
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting || !filtered.length}><Download size={14} className="mr-1" /> {exporting ? "Exporting…" : "Export"}</Button>
           <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}><Upload size={14} className="mr-1" /> Import Schedule</Button>
           <Button size="sm" onClick={openAdd}><Plus size={14} className="mr-1" /> Add Flights</Button>
         </div>
