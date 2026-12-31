@@ -59,4 +59,4 @@
 - [x] Security/Handling account split: station accounts and secops see Security only, operations sees Handling only; security report view closed to people not signed in (owner approved 29/12/2026)
 - [x] Handling station accounts created for CAI, SPX, ATZ, HMB, LXR and Borg El Arab (ALY); each checked by signing in
 - [x] Account / Operator locked for Station and Operations in Handling service reports (screen and database)
-- [ ] Unify Clearance and Operations operational Excel exports, including flight dates and saved report details; verify matching rows and downloads.
+- [x] Unify Clearance and Operations operational Excel exports, including flight dates and saved report details; browser downloads match all 99 Handling rows / 79 columns and one completed Security flight / 44 columns, including every value and both dates. Nine focused tests and typecheck pass. Existing list filters and Security workflow tabs remain unchanged; no real flight/report modified.
