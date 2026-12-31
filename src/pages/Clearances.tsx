@@ -23,7 +23,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Plus, Search, Pencil, Trash2, ShieldCheck, Clock, CheckCircle2, XCircle, AlertTriangle, Download, Eye, Users, Upload, CalendarDays, TableIcon, ChevronLeft, ChevronRight, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { exportToExcel } from "@/lib/exportExcel";
+import { loadOperationalExport } from "@/lib/loadOperationalExport";
+import { writeOperationalWorkbook } from "@/lib/operationalExport";
 import { formatDateDMY } from "@/lib/utils";
 import { ClearanceRow, CLEARANCE_TYPES, STATUS_CONFIG, emptyForm, SECURITY_CLEARANCE_TYPES, getServiceCategory, getClearanceTypesByCategory, type ServiceCategory } from "@/components/clearances/ClearanceTypes";
 import { getTypeBadgeClass } from "@/lib/typeColors";
@@ -480,18 +481,17 @@ export default function ClearancesPage() {
     setDialogOpen(false);
   };
 
-  const handleExport = () => exportToExcel(
-    filtered.map(c => ({
-      "Flight": c.flight_no, "Reg No": c.registration, "A/C Type": c.aircraft_type,
-      "Airline": c.airline_id ? airlineMap[c.airline_id]?.name : "", "Route": c.route,
-      "Arrival Flight": c.arrival_flight, "Departure Flight": c.departure_flight,
-      "STA": c.sta, "STD": c.std, "Skd Type": c.skd_type,
-      "Permit No": c.permit_no, "Service Type": c.clearance_type,
-      "Status": c.status, "Valid From": c.valid_from, "Valid To": c.valid_to,
-      "PAX": c.passengers, "Cargo": c.cargo_kg,
-    })),
-    "Clearances", "Clearances.xlsx"
-  );
+  const [exporting, setExporting] = useState(false);
+  const handleExport = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const rows = await loadOperationalExport(serviceCategory, filtered.map(c => c.id));
+      writeOperationalWorkbook(rows, serviceCategory);
+    } catch (error: any) {
+      toast({ title: "Export failed", description: error.message, variant: "destructive" });
+    } finally { setExporting(false); }
+  };
 
   if (isLoading) return <div className="flex items-center justify-center h-64"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
 
@@ -504,7 +504,7 @@ export default function ClearancesPage() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw size={14} className="mr-1" /> Refresh</Button>
-          <Button variant="outline" size="sm" onClick={handleExport}><Download size={14} className="mr-1" /> Export</Button>
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting}><Download size={14} className="mr-1" /> {exporting ? "Exporting…" : "Export"}</Button>
           <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}><Upload size={14} className="mr-1" /> Import Schedule</Button>
           <Button size="sm" onClick={openAdd}><Plus size={14} className="mr-1" /> Add Flights</Button>
         </div>

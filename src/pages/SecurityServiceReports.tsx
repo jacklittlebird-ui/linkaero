@@ -11,6 +11,8 @@ import { resolveSecurityRowDisplay } from "@/lib/securityRowDisplay";
 import { getTypeBadgeClass } from "@/lib/typeColors";
 import { useNavigate, useLocation } from "react-router-dom";
 import * as XLSX from "xlsx";
+import { loadOperationalExport } from "@/lib/loadOperationalExport";
+import { writeOperationalWorkbook } from "@/lib/operationalExport";
 import { supabase } from "@/integrations/supabase/client";
 import { resolveFlightMasterForWrite } from "@/lib/resolveFlightMasterForWrite";
 import { expandFlightRef, normalizeFlightKey } from "@/lib/flightRefMatch";
@@ -1876,7 +1878,19 @@ export default function SecurityServiceReportsPage() {
   // save, so we re-read both tables before serializing.
   // ATA/ATD and every other field are sourced strictly from saved DB data;
   // dialog props / local UI state are never used as fallbacks.
+  const [exporting, setExporting] = useState(false);
   const handleExport = async () => {
+    if (exporting) return;
+    if (!showCharges) {
+      setExporting(true);
+      try {
+        const rows = await loadOperationalExport("security", filtered.map(r => r.flight_schedule_id).filter(Boolean), filtered.filter(r => !r.isPending && r.id && !r.id.startsWith("pending-")).map(r => r.id));
+        writeOperationalWorkbook(rows, "security");
+      } catch (error: any) {
+        toast({ title: "Export failed", description: error.message, variant: "destructive" });
+      } finally { setExporting(false); }
+      return;
+    }
     // Refresh React Query first so anything still bound to the cache (table,
     // KPIs) updates as well.
     try {
@@ -2448,7 +2462,7 @@ export default function SecurityServiceReportsPage() {
               <CalendarDays size={12} /> Calendar
             </button>
           </div>
-          <button onClick={handleExport} className="toolbar-btn-outline"><Download size={14} /> Export</button>
+          <button onClick={handleExport} disabled={exporting} className="toolbar-btn-outline"><Download size={14} /> {exporting ? "Exporting…" : "Export"}</button>
         </div>
 
         {recordsView === "calendar" ? (
